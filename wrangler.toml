@@ -1,5 +1,5 @@
 # Cloudflare relay config (the app itself is index.html, served by GitHub Pages)
-name = "sonoranrelay"
+name = "sonoran-relay"
 main = "relay/worker.js"
 compatibility_date = "2026-11-01"
 keep_vars = true
