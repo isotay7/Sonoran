@@ -16,6 +16,14 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (req.method === 'GET' && url.pathname === '/') return new Response('Sonoran relay is running.', { status: 200 });
+    // Phone-friendly test: open /test?key=HOOK_KEY in a browser to drop a test lead into Sonoran.
+    if (req.method === 'GET' && url.pathname === '/test') {
+      if (!env.HOOK_KEY || url.searchParams.get('key') !== env.HOOK_KEY) return new Response('Wrong key', { status: 401 });
+      try {
+        await handleManual({ name: 'Test Lead', zip: '85396', service: 'biweekly', sqft: 2000, source: 'Website', notes: 'Test from the relay. Mark it Lost.' }, env);
+        return new Response('Test lead sent. Open Sonoran and look for "Test Lead".', { status: 200 });
+      } catch (e) { return new Response('Relay error: ' + e.message, { status: 500 }); }
+    }
     if (req.method !== 'POST') return new Response('Not found', { status: 404 });
 
     // Check the shared password: header, basic auth, or ?key=
