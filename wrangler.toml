@@ -1,0 +1,9 @@
+# Cloudflare relay config (the app itself is index.html, served by GitHub Pages)
+name = "sonoranrelay"
+main = "relay/worker.js"
+compatibility_date = "2026-11-01"
+keep_vars = true
+
+[vars]
+REPO = "isotay7/sonoran-data"
+APP_URL = "https://isotay7.github.io/Sonoran/"
