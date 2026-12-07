@@ -939,7 +939,11 @@ async function boot(){
     try { await load(); } catch(e) { S.cfg = null; render(); const el = $('#setup-err'); if (el) el.textContent = e.message; return; }
   }
   render();
-  setInterval(() => { if (!S.open && !S.adding && document.visibilityState==='visible') render(); }, 60000);
+  setInterval(async () => {
+    if (document.visibilityState!=='visible' || S.open || S.adding || S.dirty.size || saving || S.local) return;
+    const before = JSON.stringify(S.leads);
+    try { await load(); if (JSON.stringify(S.leads) !== before) { render(); toast('Updated'); } else render(); } catch(e){ setSync('err', e.message); }
+  }, 30000);
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState==='visible' && S.cfg && !S.dirty.size && !saving) { try { await load(); render(); } catch(e){ setSync('err', e.message); } }
   });

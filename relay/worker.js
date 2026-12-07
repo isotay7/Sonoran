@@ -1,0 +1,197 @@
+// Sonoran relay: catches leads from Thumbtack (and later Stripe, Gmail, website)
+// and saves them into the private sonoran-data repo. Runs on Cloudflare Workers.
+//
+// Settings (Cloudflare > Worker > Settings > Variables and Secrets):
+//   GH_TOKEN   (secret)  GitHub key that can read/write sonoran-data contents
+//   HOOK_KEY   (secret)  any long random password; senders must include it
+//   REPO       (text)    isotay7/sonoran-data
+//   PUSHOVER_APP  (secret, optional)  Pushover app token
+//   PUSHOVER_USERS (secret, optional) Pushover user keys, comma separated
+//   APP_URL    (text, optional) https://isotay7.github.io/Sonoran/
+
+const AZ = -7 * 3600e3;
+const azIso = (d = new Date()) => new Date(d.getTime() + AZ).toISOString().slice(0, 19) + '-07:00';
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    if (req.method === 'GET' && url.pathname === '/') return new Response('Sonoran relay is running.', { status: 200 });
+    if (req.method !== 'POST') return new Response('Not found', { status: 404 });
+
+    // Check the shared password: header, basic auth, or ?key=
+    const auth = req.headers.get('authorization') || '';
+    let basicPass = '';
+    if (auth.startsWith('Basic ')) { try { basicPass = atob(auth.slice(6)).split(':').slice(1).join(':'); } catch {} }
+    const given = req.headers.get('x-sonoran-key') || basicPass || url.searchParams.get('key') || '';
+    if (!env.HOOK_KEY || given !== env.HOOK_KEY) return new Response('Unauthorized', { status: 401 });
+
+    let body;
+    try { body = await req.json(); } catch { return new Response('Bad JSON', { status: 400 }); }
+
+    // Answer right away (Thumbtack wants a reply within 5 seconds), finish the work in the background.
+    if (url.pathname === '/thumbtack') ctx.waitUntil(handleThumbtack(body, env).catch(e => console.log('thumbtack error', e.stack)));
+    else if (url.pathname === '/lead') ctx.waitUntil(handleManual(body, env).catch(e => console.log('lead error', e.stack)));
+    else return new Response('Not found', { status: 404 });
+    return new Response('ok', { status: 200 });
+  }
+};
+
+/* ---------- GitHub storage ---------- */
+async function gh(env, path, opts = {}) {
+  return fetch(`https://api.github.com/repos/${env.REPO}/contents/${path}`, {
+    ...opts,
+    headers: { 'Authorization': `Bearer ${env.GH_TOKEN}`, 'Accept': 'application/vnd.github+json', 'User-Agent': 'sonoran-relay', 'X-GitHub-Api-Version': '2022-11-28', ...(opts.headers || {}) }
+  });
+}
+const dec = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, '')), c => c.charCodeAt(0)));
+const enc = str => { const b = new TextEncoder().encode(str); let s = ''; b.forEach(x => s += String.fromCharCode(x)); return btoa(s); };
+
+async function readJSON(env, path, fallback) {
+  const r = await gh(env, path);
+  if (r.status === 404) return { data: fallback, sha: undefined };
+  if (!r.ok) throw new Error(`read ${path} ${r.status}`);
+  const j = await r.json();
+  return { data: JSON.parse(dec(j.content)), sha: j.sha };
+}
+// Read, change, write. Retries if someone else saved at the same moment.
+async function edit(env, path, fallback, change, message) {
+  for (let i = 0; i < 4; i++) {
+    const { data, sha } = await readJSON(env, path, fallback);
+    const changed = change(data);
+    if (changed === false) return data;
+    const r = await gh(env, path, { method: 'PUT', body: JSON.stringify({ message, content: enc(JSON.stringify(data, null, 2) + '\n'), sha }) });
+    if (r.ok) return data;
+    if (r.status !== 409 && r.status !== 422) throw new Error(`write ${path} ${r.status}`);
+    await new Promise(res => setTimeout(res, 400 * (i + 1)));
+  }
+  throw new Error(`could not save ${path}`);
+}
+
+/* ---------- helpers ---------- */
+function findObj(o, test, depth = 0) {
+  if (!o || typeof o !== 'object' || depth > 6) return null;
+  if (test(o)) return o;
+  for (const v of Object.values(o)) { const f = findObj(v, test, depth + 1); if (f) return f; }
+  return null;
+}
+function guessService(text) {
+  const t = text.toLowerCase();
+  if (/junk|haul|removal|dump/.test(t)) return 'junk';
+  if (/commercial|office|business|retail/.test(t)) return 'commercial';
+  if (/move[- ]?out|move[- ]?in|moving/.test(t)) return 'moveout';
+  if (/every (2|two) weeks|biweekly|bi-weekly|every other week|weekly|recurring/.test(t)) return 'biweekly';
+  if (/deep/.test(t)) return 'deep';
+  return 'onetime';
+}
+function priceFor(cfg, service, sqft) {
+  if (!cfg || !sqft || ['junk', 'commercial'].includes(service)) return null;
+  const t = (cfg.tiers || []).find(t => sqft <= t.max);
+  return t ? t[service] : null;
+}
+async function logRaw(env, kind, body) {
+  await edit(env, 'data/inbox.json', { events: [] }, d => {
+    d.events = d.events || [];
+    d.events.unshift({ t: azIso(), kind, body });
+    d.events = d.events.slice(0, 30);
+  }, `Relay: log ${kind} event`);
+}
+async function push(env, title, message) {
+  if (!env.PUSHOVER_APP || !env.PUSHOVER_USERS) return;
+  for (const user of env.PUSHOVER_USERS.split(',').map(s => s.trim()).filter(Boolean)) {
+    await fetch('https://api.pushover.net/1/messages.json', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ token: env.PUSHOVER_APP, user, title, message, url: env.APP_URL || '', url_title: 'Open Sonoran', priority: '1' })
+    });
+  }
+}
+
+/* ---------- Thumbtack ---------- */
+async function handleThumbtack(body, env) {
+  await logRaw(env, 'thumbtack', body);
+  const kind = JSON.stringify(body.event || body.eventType || body.type || body.name || '').toLowerCase();
+
+  // A customer message
+  const msg = findObj(body, o => typeof o.text === 'string' && o.negotiationID && (o.from || o.messageID));
+  if (msg && !/review/.test(kind)) {
+    if (String(msg.from || '').toLowerCase() !== 'customer') return; // ignore our own messages
+    const id = 'tt-' + msg.negotiationID;
+    let name = msg.customer?.displayName || 'Thumbtack customer';
+    await edit(env, 'data/leads.json', { version: 1, leads: [] }, d => {
+      const lead = d.leads.find(l => l.id === id || l.ttId === msg.negotiationID);
+      if (!lead) return false;
+      name = lead.name;
+      lead.followStep = 0; lead.lastOutAt = null;
+      lead.nextAction = 'They replied. Answer them'; lead.nextDue = azIso();
+      lead.history = lead.history || [];
+      lead.history.unshift({ t: azIso(), by: 'Thumbtack', text: `They wrote: ${msg.text.slice(0, 400)}` });
+    }, `Relay: message from ${name}`);
+    await push(env, `${name} replied`, msg.text.slice(0, 200));
+    return;
+  }
+
+  // A review
+  if (/review/.test(kind) || findObj(body, o => o.rating !== undefined && (o.reviewID || o.review))) {
+    const r = findObj(body, o => o.rating !== undefined) || {};
+    await push(env, `New review: ${r.rating ?? ''} stars`, String(r.text || r.review || '').slice(0, 200));
+    return;
+  }
+
+  // A new lead
+  const n = findObj(body, o => o.negotiationID && (o.customer || o.request));
+  if (!n) return;
+  const cust = n.customer || {};
+  const reqd = n.request || {};
+  const loc = reqd.location || {};
+  const details = Array.isArray(reqd.details) ? reqd.details : [];
+  const qa = details.map(x => `${x.question}: ${Array.isArray(x.answer) ? x.answer.join(', ') : x.answer}`).join('\n');
+  const all = [reqd.category?.name, reqd.description, qa].filter(Boolean).join('\n');
+  const num = re => { const m = all.match(re); return m ? Number(m[1].replace(/,/g, '')) : null; };
+  const sqft = num(/([\d,]{3,6})\s*(sq\.?\s*ft|square)/i);
+  const beds = num(/(\d+)\s*(bed|br\b|bedroom)/i);
+  const baths = num(/(\d+(?:\.5)?)\s*(bath|ba\b|bathroom)/i);
+  const service = guessService(all);
+  const { data: cfg } = await readJSON(env, 'data/config.json', null);
+  const name = [cust.firstName, cust.lastName].filter(Boolean).join(' ') || cust.displayName || 'Thumbtack lead';
+  const leadPrice = n.leadPrice?.amount ?? n.leadPrice ?? null;
+  const zip = String(loc.zipCode || loc.zip || '');
+  const id = 'tt-' + n.negotiationID;
+  let added = false;
+  await edit(env, 'data/leads.json', { version: 1, leads: [] }, d => {
+    if (d.leads.some(l => l.id === id || l.ttId === n.negotiationID)) return false;
+    d.leads.unshift({
+      id, ttId: n.negotiationID, name, phone: cust.phone || '', source: 'Thumbtack direct', zip, city: loc.city || '',
+      service, sqft, beds, baths, pets: /pet|dog|cat/i.test(all) ? 'Yes' : '',
+      quote: priceFor(cfg, service, sqft), stage: 'New', createdAt: azIso(), lastOutAt: null, followStep: 0,
+      nextAction: '', nextDue: null, jobDate: null, cleaner: '', cleanerPay: null,
+      leadCost: typeof leadPrice === 'number' ? (leadPrice > 500 ? leadPrice / 100 : leadPrice) : null,
+      paid: false, reviewAsked: false, lostReason: '', didRight: '', doDifferent: '', address: '',
+      notes: [reqd.category?.name, reqd.description, qa].filter(Boolean).join('\n').slice(0, 1500),
+      history: [{ t: azIso(), by: 'Relay', text: 'New lead from Thumbtack' }]
+    });
+    added = true;
+  }, `Relay: new Thumbtack lead ${name}`);
+  if (added) {
+    const target = cfg?.targetZips?.includes(zip) ? 'Target ZIP' : 'Outside target';
+    await push(env, `New lead: ${name}`, `${cfg?.services?.[service] || service} in ${loc.city || ''} ${zip} (${target}). Reply within 5 minutes.`);
+  }
+}
+
+/* ---------- Manual / other sources (website form, Gmail, Quo later) ---------- */
+async function handleManual(b, env) {
+  await logRaw(env, 'lead', b);
+  const { data: cfg } = await readJSON(env, 'data/config.json', null);
+  const name = String(b.name || 'New lead').slice(0, 80);
+  const service = b.service || guessService(String(b.notes || b.message || ''));
+  const sqft = b.sqft ? Number(b.sqft) : null;
+  await edit(env, 'data/leads.json', { version: 1, leads: [] }, d => {
+    d.leads.unshift({
+      id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Date.now().toString(36), name, phone: b.phone || '', source: b.source || 'Website',
+      zip: String(b.zip || ''), city: b.city || '', service, sqft, beds: b.beds ?? null, baths: b.baths ?? null, pets: '',
+      quote: priceFor(cfg, service, sqft), stage: 'New', createdAt: azIso(), lastOutAt: null, followStep: 0,
+      nextAction: '', nextDue: null, jobDate: null, cleaner: '', cleanerPay: null, leadCost: null,
+      paid: false, reviewAsked: false, lostReason: '', didRight: '', doDifferent: '', address: '',
+      notes: String(b.notes || b.message || '').slice(0, 1500), history: [{ t: azIso(), by: 'Relay', text: `New lead from ${b.source || 'Website'}` }]
+    });
+  }, `Relay: new lead ${name}`);
+  await push(env, `New lead: ${name}`, `${b.source || 'Website'}. Reply within 5 minutes.`);
+}
