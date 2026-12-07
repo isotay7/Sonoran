@@ -24,6 +24,8 @@ export default {
         return new Response('Test lead sent. Open Sonoran and look for "Test Lead".', { status: 200 });
       } catch (e) { return new Response('Relay error: ' + e.message, { status: 500 }); }
     }
+    // Thumbtack may check the address with a quick request before saving. Always answer OK here.
+    if (url.pathname === '/thumbtack' && req.method !== 'POST') return new Response('ok', { status: 200 });
     if (req.method !== 'POST') return new Response('Not found', { status: 404 });
 
     // Check the shared password: header, basic auth, or ?key=
@@ -31,10 +33,15 @@ export default {
     let basicPass = '';
     if (auth.startsWith('Basic ')) { try { basicPass = atob(auth.slice(6)).split(':').slice(1).join(':'); } catch {} }
     const given = req.headers.get('x-sonoran-key') || basicPass || url.searchParams.get('key') || '';
-    if (!env.HOOK_KEY || given !== env.HOOK_KEY) return new Response('Unauthorized', { status: 401 });
+    const authorized = !!env.HOOK_KEY && given === env.HOOK_KEY;
+    // For Thumbtack, answer OK even to unverified or empty requests (its save-time check),
+    // but only act on requests that carry the right key.
+    if (!authorized) return url.pathname === '/thumbtack' ? new Response('ok', { status: 200 }) : new Response('Unauthorized', { status: 401 });
 
     let body;
-    try { body = await req.json(); } catch { return new Response('Bad JSON', { status: 400 }); }
+    const raw = await req.text();
+    try { body = raw ? JSON.parse(raw) : {}; } catch { return new Response('ok', { status: 200 }); }
+    if (!raw || !Object.keys(body).length) return new Response('ok', { status: 200 });
 
     // Answer right away (Thumbtack wants a reply within 5 seconds), finish the work in the background.
     if (url.pathname === '/thumbtack') ctx.waitUntil(handleThumbtack(body, env).catch(e => console.log('thumbtack error', e.stack)));
