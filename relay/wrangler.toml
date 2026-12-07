@@ -1,0 +1,8 @@
+name = "sonoran-relay"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+keep_vars = true
+
+[vars]
+REPO = "isotay7/sonoran-data"
+APP_URL = "https://isotay7.github.io/Sonoran/"
