@@ -1,0 +1,952 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2F5D46">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Sonoran">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Sonoran</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --night:#13254A; --night-2:#1D3566; --stone:#E8ECF1; --card:#FFFFFF; --ink:#142036; --muted:#5D6B82; --line:#D6DDE7;
+  --copper:#C2662D; --copper-press:#A4531F; --copper-soft:#F6E4D7;
+  --sun:#E9A21B; --sun-soft:#FCEFD2; --red:#D9402F; --red-soft:#FBE1DD;
+  --green:#3F8F4E; --green-soft:#DDF0DF; --blue:#2F62B5; --blue-soft:#DCE7F8;
+  --on-night:#F3F6FB; --on-night-dim:#A9B7D0;
+  --r-lg:20px; --r-md:14px; --r-sm:10px;
+  --lift:0 1px 0 rgba(20,32,54,.06),0 6px 16px -8px rgba(20,32,54,.25);
+  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --body:"Instrument Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --stone:#0E1730; --card:#172447; --ink:#EEF2F9; --muted:#9AA8C2; --line:#27375E;
+    --copper-soft:#3B2617; --sun-soft:#3A2E12; --red-soft:#3D1C1A; --green-soft:#16301E; --blue-soft:#182D52;
+    --lift:0 1px 0 rgba(0,0,0,.3),0 8px 18px -10px rgba(0,0,0,.7);
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--stone);color:var(--ink);font:15.5px/1.5 var(--body);-webkit-font-smoothing:antialiased;
+  padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* header + hero */
+.top{background:var(--night);color:var(--on-night);padding-top:env(safe-area-inset-top,0px);position:relative;overflow:hidden}
+.top .bar{display:flex;align-items:center;gap:10px;min-height:58px;position:relative;z-index:1}
+.brand{display:flex;align-items:center;gap:9px;font:800 21px/1 var(--display);letter-spacing:-.02em}
+.brand svg{width:30px;height:30px}
+.sync{margin-left:auto;font-size:12.5px;color:var(--on-night-dim);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:#7BD389}
+.dot.busy{background:var(--sun)} .dot.err{background:#FF7A6B}
+.me{font-size:13px;padding:5px 11px;border-radius:99px;background:rgba(255,255,255,.12);font-weight:600}
+.rays{position:absolute;right:-180px;top:-60px;width:620px;height:340px;opacity:.9;pointer-events:none}
+.top{background:radial-gradient(120% 90% at 100% 0%,#24407A 0%,var(--night) 60%)}
+.hero{position:relative;z-index:1;padding:14px 0 26px}
+.hero .big{font:800 clamp(44px,13vw,64px)/.95 var(--display);letter-spacing:-.035em}
+.hero .sub{font:600 17px/1.3 var(--display);color:var(--on-night);margin-top:6px}
+.hero .date{font-size:13.5px;color:var(--on-night-dim);margin-top:4px}
+.tally{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:20px;background:rgba(255,255,255,.14);border-radius:var(--r-md);overflow:hidden}
+.tally div{background:var(--night-2);padding:10px 10px 9px}
+.tally b{display:block;font:700 18px/1.1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.tally span{font-size:11.5px;color:var(--on-night-dim)}
+.pagehead{position:relative;z-index:1;padding:6px 0 18px;font:800 32px/1 var(--display);letter-spacing:-.03em}
+
+/* sections */
+.sect{display:flex;align-items:baseline;gap:8px;margin:26px 0 10px}
+.sect h3{margin:0;font:700 19px/1.2 var(--display);letter-spacing:-.015em}
+.sect .n{font:700 13px/1 var(--body);color:var(--muted)}
+.list{display:flex;flex-direction:column;gap:10px}
+
+/* lead rows */
+.item{display:flex;align-items:stretch;gap:0;width:100%;text-align:left;padding:0;border:0;border-radius:var(--r-md);background:var(--card);box-shadow:var(--lift);overflow:hidden;transition:transform .08s ease, box-shadow .08s ease}
+.item:active{transform:translateY(1px) scale(.992);box-shadow:none}
+.stamp{flex:none;width:70px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px 4px;background:var(--blue-soft);color:var(--blue);text-align:center}
+.stamp b{font:800 19px/1 var(--display);letter-spacing:-.02em}
+.stamp small{font-size:11px;font-weight:600;line-height:1.15}
+.stamp.red{background:var(--red);color:#fff} .stamp.amber{background:var(--sun-soft);color:#9A6400}
+.stamp.green{background:var(--green-soft);color:var(--green)} .stamp.plain{background:var(--line);color:var(--muted)}
+@media (prefers-color-scheme: dark){.stamp.amber{color:var(--sun)}}
+.item .main{flex:1;min-width:0;padding:12px 6px 12px 14px}
+.row1{display:flex;align-items:baseline;gap:8px}
+.name{font:700 17px/1.2 var(--display);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.price{margin-left:auto;font:700 16px/1.2 var(--display);font-variant-numeric:tabular-nums}
+.act{font-size:14.5px;margin-top:3px;line-height:1.35}
+.meta{margin-top:7px;display:flex;flex-wrap:wrap;gap:5px}
+.chev{flex:none;display:flex;align-items:center;padding:0 12px 0 4px;color:var(--muted)}
+.chev svg{width:18px;height:18px}
+.tag{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:2px 8px;border-radius:7px;background:var(--stone);color:var(--muted);white-space:nowrap}
+.tag.green{background:var(--green-soft);color:var(--green)} .tag.copper{background:var(--copper-soft);color:var(--copper)}
+.tag.sun{background:var(--sun-soft);color:#9A6400} .tag.red{background:var(--red-soft);color:var(--red)} .tag.blue{background:var(--blue-soft);color:var(--blue)}
+@media (prefers-color-scheme: dark){.tag.sun{color:var(--sun)}}
+.empty{padding:20px;text-align:center;color:var(--muted);font-size:14.5px;background:var(--card);border-radius:var(--r-md);border:1.5px dashed var(--line)}
+
+/* panels, stats */
+.panel{background:var(--card);border-radius:var(--r-lg);box-shadow:var(--lift);padding:16px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
+.stat{background:var(--card);border-radius:var(--r-md);box-shadow:var(--lift);padding:14px}
+.stat .k{font-size:13px;color:var(--muted);font-weight:600}
+.stat .v{font:800 26px/1.15 var(--display);letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:2px}
+
+/* nav */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--night);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav.tabs .wrap{display:grid;grid-template-columns:repeat(5,1fr);height:64px;gap:4px;align-items:center}
+nav.tabs button{border:0;background:none;height:50px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11.5px;font-weight:600;color:var(--on-night-dim)}
+nav.tabs button svg{width:22px;height:22px}
+nav.tabs button.on{background:rgba(255,255,255,.1);color:#fff}
+nav.tabs button.on svg{color:var(--sun)}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:31;height:54px;padding:0 20px 0 16px;border-radius:18px;border:0;
+  background:var(--copper);color:#fff;font:700 16px/1 var(--display);display:flex;align-items:center;gap:6px;box-shadow:0 2px 0 var(--copper-press),0 10px 24px -8px rgba(194,102,45,.7)}
+.fab svg{width:22px;height:22px}
+.fab:active{transform:translateY(2px);box-shadow:0 0 0 var(--copper-press)}
+
+/* filters */
+.filters{display:flex;gap:8px;overflow-x:auto;padding:12px 0 2px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.chip{border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;font-size:14px;font-weight:600;white-space:nowrap;min-height:40px}
+.chip:active{transform:scale(.97)}
+.chip.on{background:var(--night);color:#fff;border-color:var(--night)}
+@media (prefers-color-scheme: dark){.chip.on{background:var(--sun);color:#1A1405;border-color:var(--sun)}}
+.search{width:100%;margin-top:4px;padding:13px 16px;border-radius:var(--r-md);border:1.5px solid var(--line);background:var(--card);font-size:16px}
+
+/* buttons */
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:0;border-radius:14px;padding:12px 16px;min-height:46px;font:700 15px/1.1 var(--display);letter-spacing:-.005em;background:var(--card);color:var(--ink);
+  box-shadow:inset 0 0 0 1.5px var(--line),0 2px 0 var(--line);transition:transform .06s}
+.btn:active{transform:translateY(2px);box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn.pri{background:var(--night);color:#fff;box-shadow:0 2px 0 #08142C}
+.btn.cop{background:var(--copper);color:#fff;box-shadow:0 2px 0 var(--copper-press)}
+.btn.grn{background:var(--green);color:#fff;box-shadow:0 2px 0 #2B6A37}
+.btn.pri:active,.btn.cop:active,.btn.grn:active{box-shadow:none}
+@media (prefers-color-scheme: dark){.btn.pri{background:var(--sun);color:#1A1405;box-shadow:0 2px 0 #9A6400}}
+.btn.sm{min-height:40px;padding:9px 14px;font-size:14px;border-radius:12px}
+.btn.wide{flex:1 1 0}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions .btn{min-height:58px;font-size:16px;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:8px}
+.actions .btn svg{width:20px;height:20px}
+
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(8,14,30,.55);z-index:50}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:51;max-height:93vh;overflow:auto;background:var(--stone);border-radius:24px 24px 0 0;
+  padding:0 0 calc(24px + env(safe-area-inset-bottom,0px));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){.sheet{animation:none}}
+@media (min-width:760px){.sheet{left:50%;width:720px;margin-left:-360px;bottom:auto;top:4vh;max-height:92vh;border-radius:24px}}
+.sheet .head{position:sticky;top:0;z-index:2;background:var(--night);color:var(--on-night);padding:14px 16px 16px;display:flex;align-items:center;gap:10px}
+.sheet .head .t{font:800 24px/1.1 var(--display);letter-spacing:-.025em;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet .head .s{font-size:13px;color:var(--on-night-dim);font-weight:500;display:block;margin-top:3px;font-family:var(--body);letter-spacing:0}
+.sheet .body{padding:4px 16px}
+.x{border:0;background:rgba(255,255,255,.14);color:#fff;width:40px;height:40px;border-radius:12px;font-size:22px;line-height:1;flex:none}
+.due{margin-top:14px;border-radius:var(--r-md);padding:14px 16px;background:var(--blue-soft);color:var(--ink)}
+.due.red{background:var(--red);color:#fff} .due.amber{background:var(--sun-soft)}
+.due b{font:700 17px/1.3 var(--display);display:block}
+.due span{font-size:13.5px;opacity:.85}
+.sec{margin-top:22px}
+.sec>.lbl{font:700 16px/1.2 var(--display);letter-spacing:-.01em;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid .full{grid-column:1/-1}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted);font-weight:600;min-width:0}
+label.f input,label.f select,label.f textarea{padding:12px 13px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:16px;color:var(--ink);font-weight:500;width:100%;min-width:0}
+label.f input:focus,label.f select:focus,label.f textarea:focus{border-color:var(--blue);outline:none;box-shadow:0 0 0 3px var(--blue-soft)}
+textarea{resize:vertical;min-height:76px}
+.stages{display:flex;flex-wrap:wrap;gap:8px}
+.pricebox{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
+.pricebox .q{font:800 36px/1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.pricebox .c{font:700 18px/1 var(--display)}
+.pricebox .k{font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:5px}
+.warn{color:var(--red);font-weight:600;font-size:14px}
+.note{font-size:13.5px;color:var(--muted)}
+.reply{background:var(--card);border-radius:var(--r-md);box-shadow:var(--lift);padding:14px 16px;border-left:5px solid var(--line)}
+.reply.sug{border-left-color:var(--copper)}
+.reply .rl{font:700 15px/1.3 var(--display);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.reply .rt{white-space:pre-wrap;font-size:15px;margin:10px 0 12px;line-height:1.5}
+details.more{background:var(--card);border-radius:var(--r-md);box-shadow:var(--lift)}
+details.more>summary{list-style:none;padding:14px 16px;font:700 15px/1.2 var(--display);display:flex;align-items:center;justify-content:space-between;min-height:52px}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::after{content:"+";font-size:22px;color:var(--muted)}
+details.more[open]>summary::after{content:"–"}
+details.more .list{padding:0 12px 12px}
+details.more .reply{box-shadow:none;background:var(--stone)}
+.hist{font-size:14px;color:var(--muted)}
+.hist div{padding:9px 0;border-top:1px solid var(--line)}
+.hist b{color:var(--ink);font-weight:600}
+table.pc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
+table.pc th,table.pc td{padding:12px 10px;text-align:right;border-bottom:1px solid var(--line)}
+table.pc tr:last-child td{border-bottom:0}
+table.pc th:first-child,table.pc td:first-child{text-align:left}
+table.pc th{font-size:13px;color:var(--muted);font-weight:600}
+table.pc td.strong{font:700 16px/1 var(--display)}
+.tablewrap{overflow-x:auto;padding:4px 6px}
+.calc{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-top:14px}
+.calc .q{font:800 44px/1 var(--display);letter-spacing:-.03em}
+.one{margin-top:18px;background:var(--card);border-radius:var(--r-lg);box-shadow:var(--lift);padding:16px 16px 14px;border-top:5px solid var(--sun)}
+.one.done{border-top-color:var(--green)}
+.one-k{font:700 14px/1 var(--display);color:var(--muted);display:flex;align-items:center;gap:8px}
+.streak{font:700 12px/1 var(--body);background:var(--sun-soft);color:#9A6400;padding:4px 8px;border-radius:7px}
+.one-t{font:800 22px/1.2 var(--display);letter-spacing:-.02em;margin-top:8px}
+.one.done .one-t{color:var(--muted);text-decoration:line-through;text-decoration-thickness:2px}
+.one-form{display:flex;gap:8px;margin-top:10px}
+.one-form input{flex:1;min-width:0;padding:12px 13px;border-radius:12px;border:1.5px solid var(--line);background:var(--stone);font-size:16px}
+.one-ok{display:inline-flex;align-items:center;gap:6px;font:700 15px/1 var(--display);color:var(--green);margin-right:auto}
+.one-ok svg,.one .btn svg{width:18px;height:18px}
+.one .btn.grn{display:flex;align-items:center;justify-content:center;gap:8px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom,0px));background:var(--night);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;z-index:80;box-shadow:0 10px 24px -8px rgba(0,0,0,.5)}
+.setup{min-height:100vh;background:var(--night);color:var(--on-night);position:relative;overflow:hidden}
+.setup .in{max-width:440px;margin:0 auto;padding:12vh 22px 40px;position:relative;z-index:1}
+.setup h1{font:800 40px/1 var(--display);letter-spacing:-.035em;margin:22px 0 8px}
+.setup p{color:var(--on-night-dim);margin:0 0 22px}
+.setup label.f{color:var(--on-night-dim);margin-bottom:12px}
+.setup .btn.cop{width:100%;min-height:54px;font-size:17px;margin-top:6px}
+ul.rules{margin:0;padding-left:20px} ul.rules li{margin:6px 0}
+.zips{display:flex;flex-wrap:wrap;gap:6px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(() => {
+'use strict';
+const TZ = 'America/Phoenix';
+const AZ_OFFSET = '-07:00';
+const STAGES = ['New','Replied','Quoted','Follow-up','Booked','Done','Paid','Review asked','Recurring','Lost'];
+const GROUPS = {
+  Active: ['New','Replied','Quoted','Follow-up'],
+  Jobs: ['Booked','Done'],
+  Won: ['Paid','Review asked','Recurring'],
+  Lost: ['Lost']
+};
+const LOST_REASONS = ['Speed (not 1st/2nd)','Price','No cleaner','Ghosted','Out of area','Went with another pro','Other'];
+const LS = {
+  get(k){ try { return localStorage.getItem('sonoran.'+k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem('sonoran.'+k, v); } catch(e){} },
+  del(k){ try { localStorage.removeItem('sonoran.'+k); } catch(e){} }
+};
+
+const S = {
+  cfg:null, leads:[], sha:{}, me:LS.get('me')||'', token:LS.get('token')||'', repo:LS.get('repo')||'isotay7/sonoran-data',
+  daily:{days:{}}, tab:'today', filter:'Active', source:'All', q:'', open:null, adding:false, dirty:new Set(), sync:'ok', syncMsg:'',
+  local: new URLSearchParams(location.search).get('local')
+};
+
+/* ---------- utils ---------- */
+const $ = (s, el=document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => (n==null || n==='' || isNaN(n)) ? '—' : '$' + Number(n).toLocaleString('en-US', {minimumFractionDigits: Number(n)%1 ? 2 : 0, maximumFractionDigits: 2});
+const nowIso = () => toAzIso(new Date());
+function toAzIso(d){ const t = new Date(d.getTime() - 7*3600e3); return t.toISOString().slice(0,19) + AZ_OFFSET; }
+const toLocalInput = iso => iso ? toAzIso(new Date(iso)).slice(0,16) : '';
+const fromLocalInput = v => v ? v + ':00' + AZ_OFFSET : null;
+const fmtDT = iso => iso ? new Date(iso).toLocaleString('en-US',{timeZone:TZ, weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) : '';
+function rel(iso){
+  if(!iso) return '';
+  const m = Math.round((new Date(iso) - Date.now())/60000);
+  const a = Math.abs(m);
+  let s = a < 60 ? a + 'm' : a < 1440 ? Math.round(a/60) + 'h' : Math.round(a/1440) + 'd';
+  if (a < 1) return 'now';
+  return m < 0 ? s + ' overdue' : 'in ' + s;
+}
+function urgency(iso){
+  if(!iso) return '';
+  const m = (new Date(iso) - Date.now())/60000;
+  if (m <= 0) return 'red';
+  if (m <= 240) return 'amber';
+  return '';
+}
+const first = name => String(name||'').trim().split(/\s+/)[0] || 'there';
+const uid = name => (String(name||'lead').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'lead') + '-' + Date.now().toString(36);
+function toast(msg){ const t = document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(), 1800); }
+async function copy(text){
+  try { await navigator.clipboard.writeText(text); toast('Copied'); return true; }
+  catch(e){
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    let ok=false; try { ok = document.execCommand('copy'); } catch(_){}
+    ta.remove(); toast(ok ? 'Copied' : 'Select and copy the text'); return ok;
+  }
+}
+
+/* ---------- pricing ---------- */
+function tierFor(sqft){
+  if(!S.cfg || !sqft) return null;
+  return S.cfg.tiers.find(t => Number(sqft) <= t.max) || null;
+}
+function cardPrice(service, sqft){
+  if(!service || service==='junk' || service==='commercial') return null;
+  const t = tierFor(sqft); return t ? t[service] : null;
+}
+function split(price){
+  const share = S.cfg?.cleanerShare ?? .45;
+  const cleaner = price*share, fee = price*.029 + .30, keep = price - cleaner - fee;
+  return {cleaner, fee, keep};
+}
+const inTarget = zip => !!zip && (S.cfg?.targetZips||[]).includes(String(zip).trim());
+
+/* ---------- replies ---------- */
+function fillReply(text, lead){
+  const price = lead?.quote ?? cardPrice(lead?.service, lead?.sqft);
+  const link = lead?.service === 'junk' ? S.cfg.stripeLinks.junk : S.cfg.stripeLinks.cleaning;
+  const day = lead?.jobDate ? new Date(lead.jobDate).toLocaleString('en-US',{timeZone:TZ, weekday:'long', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) : '[day]';
+  return text
+    .replaceAll('{first}', lead ? first(lead.name) : '[name]')
+    .replaceAll('{price_less25}', price ? String(price-25) : '[price]')
+    .replaceAll('{price}', price ? String(price) : '[price]')
+    .replaceAll('{sqft}', lead?.sqft ? Number(lead.sqft).toLocaleString('en-US') : '[sq ft]')
+    .replaceAll('{day}', day)
+    .replaceAll('{link}', link);
+}
+function suggestedReplyId(lead){
+  const map = {biweekly:'first_recurring', onetime:'first_onetime', deep:'first_deep', moveout:'first_moveout', junk:'first_onetime', commercial:'first_commercial'};
+  if (lead.stage === 'New') return map[lead.service] || 'first_onetime';
+  if (['Replied','Quoted','Follow-up'].includes(lead.stage)) {
+    const st = S.cfg.followUp.steps[lead.followStep||0]; return st?.reply || 'nudge_24h';
+  }
+  if (lead.stage === 'Booked') return 'day_before';
+  if (lead.stage === 'Done') return 'payment';
+  if (lead.stage === 'Paid') return 'review_referral';
+  return null;
+}
+
+/* ---------- next action engine ---------- */
+function nextFor(lead){
+  if (lead.stage === 'Lost' || lead.stage === 'Recurring' && !lead.nextAction) return null;
+  if (lead.nextAction && lead.nextDue) return {label: lead.nextAction, due: lead.nextDue, manual:true};
+  const steps = S.cfg.followUp.steps;
+  if (lead.stage === 'New') {
+    const due = new Date(new Date(lead.createdAt).getTime() + S.cfg.followUp.newLeadMinutes*60000);
+    return {label:'Reply now', due: toAzIso(due), reply: suggestedReplyId(lead)};
+  }
+  if (['Replied','Quoted','Follow-up'].includes(lead.stage) && lead.lastOutAt) {
+    const st = steps[lead.followStep||0];
+    if (!st) return null;
+    const due = new Date(new Date(lead.lastOutAt).getTime() + st.after*60000);
+    return {label: st.label, due: toAzIso(due), reply: st.reply};
+  }
+  if (lead.stage === 'Booked' && lead.jobDate) {
+    const job = new Date(lead.jobDate);
+    const dayBefore = new Date(job.getTime() - 24*3600e3);
+    if (Date.now() < job.getTime()) return {label:'Day-before confirmation', due: toAzIso(new Date(Math.max(dayBefore.getTime(), Date.now()-1))), reply:'day_before'};
+    return {label:'Job done? Mark it and send the payment link', due: lead.jobDate, reply:'payment'};
+  }
+  if (lead.stage === 'Done' && !lead.paid) return {label:'Send payment link', due: lead.jobDate || nowIso(), reply:'payment'};
+  if (lead.stage === 'Paid' && !lead.reviewAsked) return {label:'Ask for review + referral', due: lead.jobDate || nowIso(), reply:'review_referral'};
+  return null;
+}
+
+/* ---------- storage ---------- */
+const b64dec = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,'')), c => c.charCodeAt(0)));
+function b64enc(str){ const bytes = new TextEncoder().encode(str); let bin=''; bytes.forEach(b => bin += String.fromCharCode(b)); return btoa(bin); }
+async function gh(path, opts={}){
+  const r = await fetch(`https://api.github.com/repos/${S.repo}/contents/${path}`, {
+    ...opts, cache:'no-store',
+    headers: {'Authorization':'Bearer '+S.token, 'Accept':'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28', ...(opts.headers||{})}
+  });
+  return r;
+}
+async function readJSON(path){
+  if (S.local) { const r = await fetch(S.local.replace(/\/$/,'') + '/' + path + '?t=' + Date.now()); if(!r.ok) throw new Error('Local load failed'); return {data: await r.json(), sha:'local'}; }
+  const r = await gh(path);
+  if (r.status === 401) throw new Error('Key not accepted. Check your GitHub key.');
+  if (r.status === 404) throw new Error('Could not find ' + path + ' in ' + S.repo + '.');
+  if (!r.ok) throw new Error('GitHub error ' + r.status);
+  const j = await r.json();
+  return {data: JSON.parse(b64dec(j.content)), sha: j.sha};
+}
+async function writeJSON(path, data, sha, message){
+  if (S.local) return {sha:'local'};
+  const r = await gh(path, {method:'PUT', body: JSON.stringify({message, content: b64enc(JSON.stringify(data, null, 2) + '\n'), sha})});
+  if (r.status === 409 || r.status === 422) { const e = new Error('conflict'); e.conflict = true; throw e; }
+  if (!r.ok) throw new Error('Save failed (' + r.status + ')');
+  const j = await r.json(); return {sha: j.content.sha};
+}
+async function load(){
+  setSync('busy','Loading…');
+  const [c, l] = await Promise.all([readJSON('data/config.json'), readJSON('data/leads.json')]);
+  S.cfg = c.data; S.sha.config = c.sha;
+  S.leads = l.data.leads || []; S.sha.leads = l.sha;
+  try { const d = await readJSON('data/daily.json'); S.daily = d.data; S.sha.daily = d.sha; }
+  catch(e){ S.daily = {days:{}}; S.sha.daily = undefined; }
+  setSync('ok', S.local ? 'Local test mode' : 'Synced');
+}
+let saving = null, saveAgain = false;
+async function save(reason){
+  if (saving) { saveAgain = true; return; }
+  saving = (async () => {
+    setSync('busy','Saving…');
+    for (let attempt=0; attempt<3; attempt++) {
+      try {
+        const res = await writeJSON('data/leads.json', {version:1, leads:S.leads}, S.sha.leads, `${S.me||'Owner'}: ${reason}`);
+        S.sha.leads = res.sha; S.dirty.clear(); setSync('ok','Saved'); return;
+      } catch(e) {
+        if (e.conflict) {
+          const remote = await readJSON('data/leads.json');
+          const mine = new Map(S.leads.filter(l => S.dirty.has(l.id)).map(l => [l.id, l]));
+          const merged = remote.data.leads.map(l => mine.get(l.id) || l);
+          mine.forEach((l,id) => { if (!merged.find(m => m.id===id)) merged.push(l); });
+          S.leads = merged; S.sha.leads = remote.sha; continue;
+        }
+        setSync('err', e.message); return;
+      }
+    }
+    setSync('err','Could not save. Pull to refresh and try again.');
+  })();
+  await saving; saving = null;
+  if (saveAgain) { saveAgain = false; save('more changes'); }
+  render();
+}
+function setSync(state, msg){ S.sync = state; S.syncMsg = msg; const el = $('#sync'); if (el) el.innerHTML = syncHTML(); }
+const syncHTML = () => `<span class="dot ${S.sync==='busy'?'busy':S.sync==='err'?'err':''}"></span>${esc(S.syncMsg)}`;
+
+function update(lead, changes, note){
+  Object.assign(lead, changes);
+  lead.history = lead.history || [];
+  if (note) lead.history.unshift({t: nowIso(), by: S.me || 'Owner', text: note});
+  S.dirty.add(lead.id);
+  render();
+  save(`${note || 'update'} (${lead.name})`);
+}
+
+/* ---------- daily #1 ---------- */
+const todayKey = () => toAzIso(new Date()).slice(0,10);
+function streak(){
+  let n = 0, d = new Date(todayKey()+'T12:00:00'+AZ_OFFSET);
+  if (!S.daily.days[todayKey()]?.done) d = new Date(d.getTime() - 864e5);
+  for(;;){ const k = toAzIso(d).slice(0,10); if (S.daily.days[k]?.done) { n++; d = new Date(d.getTime()-864e5); } else break; }
+  return n;
+}
+async function saveDaily(msg){
+  setSync('busy','Saving…');
+  try { const r = await writeJSON('data/daily.json', S.daily, S.sha.daily, `${S.me||'Owner'}: ${msg}`); S.sha.daily = r.sha; setSync('ok','Saved'); }
+  catch(e){
+    if (e.conflict) { try { const d = await readJSON('data/daily.json'); const mine = S.daily.days[todayKey()]; S.daily = d.data; S.daily.days[todayKey()] = mine; S.sha.daily = d.sha; const r = await writeJSON('data/daily.json', S.daily, S.sha.daily, msg); S.sha.daily = r.sha; setSync('ok','Saved'); } catch(e2){ setSync('err', e2.message); } }
+    else setSync('err', e.message);
+  }
+}
+function oneHTML(){
+  const t = S.daily.days[todayKey()];
+  const st = streak();
+  if (!t || S.editOne) return `<div class="one">
+    <div class="one-k">Today's #1</div>
+    <form id="oneform" class="one-form"><input id="onein" value="${esc(t?.task||'')}" placeholder="The one thing that moves Sonoran forward today" autocomplete="off"><button class="btn cop" type="submit">Set</button></form>
+  </div>`;
+  return `<div class="one ${t.done?'done':''}">
+    <div class="one-k">Today's #1${st?` <span class="streak">${st}-day streak</span>`:''}</div>
+    <div class="one-t">${esc(t.task)}</div>
+    <div class="btns" style="margin-top:12px">
+      ${t.done ? `<span class="one-ok">${ICON.check}Done${t.by?' by '+esc(t.by):''}</span><button class="btn sm" data-one="undo">Undo</button>`
+        : `<button class="btn grn wide" data-one="done">${ICON.check}Mark done</button><button class="btn sm" data-one="edit">Change</button>`}
+    </div>
+  </div>`;
+}
+
+/* ---------- icons ---------- */
+const RAYS = (() => { let p=''; const n=13; for(let i=0;i<n;i++){ const a0=Math.PI+(i/n)*Math.PI, a1=Math.PI+((i+1)/n)*Math.PI; const R=600;
+  p+=`<path d="M380 420 L${380+R*Math.cos(a0)} ${420+R*Math.sin(a0)} L${380+R*Math.cos(a1)} ${420+R*Math.sin(a1)}Z" fill="${i%2?'#E2603A':'#F2B634'}" opacity="${i%2?.16:.12}"/>`; }
+  return `<svg class="rays" viewBox="0 0 760 420" aria-hidden="true" style="transform:rotate(180deg)">${p}<circle cx="380" cy="420" r="70" fill="#F2B634" opacity=".9"/><circle cx="380" cy="420" r="96" fill="none" stroke="#F2B634" stroke-opacity=".35" stroke-width="2"/></svg>`; })();
+const ICON = {
+  logo:`<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#C2662D"/><circle cx="45" cy="19" r="7" fill="#F6C454"/><path d="M29 52V20a4 4 0 0 1 8 0v32z M21 37v-8a3 3 0 0 1 6 0v6h2v5h-5a3 3 0 0 1-3-3z M45 33v-6a3 3 0 0 0-6 0v4h-2v5h5a3 3 0 0 0 3-3z" fill="#fff"/><rect x="12" y="51" width="40" height="3" rx="1.5" fill="#fff"/></svg>`,
+  today:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
+  leads:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>`,
+  nums:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>`,
+  prices:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13l-7 7-9-9V4h7z"/><circle cx="8" cy="8" r="1.5"/></svg>`,
+  replies:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>`,
+  chev:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>`,
+  plus:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
+  send:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>`,
+  inbox:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8 12h8"/></svg>`,
+  check:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>`,
+  dollar:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>`,
+  star:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>`,
+  repeat:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>`
+};
+
+/* ---------- render ---------- */
+const TITLES = {leads:'Leads', nums:'Numbers', prices:'Prices', replies:'Replies'};
+function render(){
+  const app = $('#app');
+  if (!S.cfg) { app.innerHTML = setupHTML(); bindSetup(); return; }
+  const scrollY = window.scrollY;
+  const sheetScroll = $('.sheet')?.scrollTop || 0;
+  const openDetails = !!$('details.more[open]');
+  app.innerHTML = `
+    <header class="top">${S.tab==='today' ? RAYS : ''}<div class="wrap">
+      <div class="bar"><div class="brand">${ICON.logo}Sonoran</div>
+      <div class="sync" id="sync">${syncHTML()}</div><span class="me">${esc(S.me||'Owner')}</span></div>
+      ${S.tab==='today' ? heroHTML() : `<div class="pagehead">${TITLES[S.tab]}</div>`}
+    </div></header>
+    <main class="wrap">${
+      S.tab==='today' ? todayHTML() :
+      S.tab==='leads' ? leadsHTML() :
+      S.tab==='nums' ? numsHTML() :
+      S.tab==='prices' ? pricesHTML() : repliesHTML()
+    }</main>
+    <button class="fab" id="fab">${ICON.plus}Lead</button>
+    <nav class="tabs"><div class="wrap">
+      ${[['today','Today'],['leads','Leads'],['nums','Numbers'],['prices','Prices'],['replies','Replies']].map(([k,l]) =>
+        `<button data-tab="${k}" class="${S.tab===k?'on':''}">${ICON[k]}${l}</button>`).join('')}
+    </div></nav>
+    ${S.open ? sheetHTML(S.leads.find(l => l.id===S.open)) : ''}
+    ${S.adding ? addHTML() : ''}
+  `;
+  bind();
+  window.scrollTo(0, scrollY);
+  const sh = $('.sheet'); if (sh) { sh.style.animation = S._noAnim ? 'none' : ''; sh.scrollTop = sheetScroll; }
+  if (openDetails) $('details.more')?.setAttribute('open','');
+  S._noAnim = !!S.open || S.adding;
+}
+
+function todayBuckets(){
+  const items = S.leads.map(l => ({l, nx: nextFor(l)})).filter(x => x.nx);
+  const now = Date.now(), endToday = new Date(toAzIso(new Date()).slice(0,10)+'T23:59:59'+AZ_OFFSET).getTime();
+  const by = (a,b) => new Date(a.nx.due)-new Date(b.nx.due);
+  return {
+    due: items.filter(x => new Date(x.nx.due) <= now).sort(by),
+    later: items.filter(x => new Date(x.nx.due) > now && new Date(x.nx.due) <= endToday).sort(by),
+    soon: items.filter(x => new Date(x.nx.due) > endToday && new Date(x.nx.due) <= now + 7*864e5).sort(by),
+    jobs: S.leads.filter(l => l.jobDate && new Date(l.jobDate) >= new Date(now - 12*3600e3) && new Date(l.jobDate) <= new Date(now + 7*864e5) && ['Booked','Done'].includes(l.stage)).sort((a,b) => new Date(a.jobDate)-new Date(b.jobDate))
+  };
+}
+function heroHTML(){
+  const b = todayBuckets(), m = metrics();
+  const n = b.due.length;
+  const day = new Date().toLocaleDateString('en-US',{timeZone:TZ, weekday:'long', month:'long', day:'numeric'});
+  return `<div class="hero">
+    <div class="big">${n === 0 ? 'All clear' : n + (n===1 ? ' to do now' : ' to do now')}</div>
+    <div class="sub">${n === 0 ? 'Nobody is waiting on you.' : (n===1?'A customer is waiting on a message.':'Customers are waiting on a message.')}</div><div class="date">${esc(day)}</div>
+    <div class="tally">
+      <div><b>${money(m.collected)}</b><span>Collected</span></div>
+      <div><b>${money(m.booked)}</b><span>Booked</span></div>
+      <div><b>${m.open}</b><span>Open leads</span></div>
+      <div><b>${m.winRate==null?'—':Math.round(m.winRate*100)+'%'}</b><span>Win rate</span></div>
+    </div>
+  </div>`;
+}
+
+function stampFor(nx, lead){
+  if (!nx) return `<span class="stamp ${GROUPS.Won.includes(lead.stage)?'green':'plain'}"><b>${GROUPS.Won.includes(lead.stage)?'✓':'—'}</b><small>${esc(lead.stage)}</small></span>`;
+  const m = Math.round((new Date(nx.due) - Date.now())/60000), a = Math.abs(m);
+  const v = a < 60 ? a + 'm' : a < 1440 ? Math.round(a/60) + 'h' : Math.round(a/1440) + 'd';
+  const u = urgency(nx.due);
+  return `<span class="stamp ${u==='red'?'red':u==='amber'?'amber':''}"><b>${a<1?'Now':v}</b><small>${a<1?'':m<0?'late':'to go'}</small></span>`;
+}
+function leadRow(lead, nx){
+  const svc = S.cfg.services[lead.service] || lead.service || '';
+  const where = lead.zip ? (inTarget(lead.zip) ? `<span class="tag green">Target ${esc(lead.zip)}</span>` : `<span class="tag">${esc(lead.zip)}</span>`) : (lead.city ? `<span class="tag">${esc(lead.city)}</span>` : '');
+  return `<button class="item" data-open="${esc(lead.id)}">
+    ${stampFor(nx, lead)}
+    <span class="main">
+      <span class="row1"><span class="name">${esc(lead.name)}</span><span class="price">${money(lead.quote)}</span></span>
+      ${nx ? `<div class="act">${esc(nx.label)}</div>` : ''}
+      <span class="meta"><span class="tag ${stageColor(lead.stage)}">${esc(lead.stage)}</span><span class="tag">${esc(svc)}</span>${where}${S.tab==='leads'?`<span class="tag">${esc(shortSource(lead.source))}</span>`:''}</span>
+    </span>
+    <span class="chev">${ICON.chev}</span>
+  </button>`;
+}
+const shortSource = s => ({'Thumbtack direct':'Thumbtack','Thumbtack opportunity':'TT opportunity'})[s] || s || '';
+function stageColor(st){
+  if (st==='New') return 'copper';
+  if (GROUPS.Active.includes(st)) return 'sun';
+  if (GROUPS.Jobs.includes(st)) return 'blue';
+  if (GROUPS.Won.includes(st)) return 'green';
+  if (st==='Lost') return 'red';
+  return '';
+}
+const sect = (title, n) => `<div class="sect"><h3>${title}</h3>${n!=null?`<span class="n">${n}</span>`:''}</div>`;
+
+function todayHTML(){
+  const b = todayBuckets();
+  const one = oneHTML();
+  const list = (arr, empty) => `<div class="list">${arr.length ? arr.map(x => leadRow(x.l, x.nx)).join('') : `<div class="empty">${empty}</div>`}</div>`;
+  return `
+    ${one}
+    ${sect('Do now', b.due.length)}${list(b.due, 'Nothing overdue. Nice.')}
+    ${sect('Later today', b.later.length)}${list(b.later, 'Nothing else due today.')}
+    ${sect('Jobs this week', b.jobs.length)}
+    <div class="list">${b.jobs.length ? b.jobs.map(l => {
+      const d = new Date(l.jobDate);
+      return `<button class="item" data-open="${esc(l.id)}">
+      <span class="stamp green"><b>${esc(d.toLocaleDateString('en-US',{timeZone:TZ, weekday:'short'}))} ${esc(d.toLocaleDateString('en-US',{timeZone:TZ, day:'numeric'}))}</b><small>${esc(d.toLocaleTimeString('en-US',{timeZone:TZ, hour:'numeric', minute:'2-digit'}))}</small></span>
+      <span class="main"><span class="row1"><span class="name">${esc(l.name)}</span><span class="price">${money(l.quote)}</span></span>
+        <div class="act">${esc(S.cfg.services[l.service]||'')}${l.city?' in '+esc(l.city):''}</div>
+        <span class="meta"><span class="tag blue">${esc(l.stage)}</span><span class="tag">Cleaner: ${esc(l.cleaner||'not set')}</span></span></span>
+      <span class="chev">${ICON.chev}</span></button>`; }).join('') : '<div class="empty">No jobs in the next 7 days.</div>'}</div>
+    ${sect('Next 7 days', b.soon.length)}${list(b.soon, 'Nothing scheduled this week.')}
+    <div style="height:28px"></div>`;
+}
+
+function filtered(){
+  const q = S.q.trim().toLowerCase();
+  return S.leads.filter(l => (S.filter==='All' || GROUPS[S.filter].includes(l.stage)) &&
+    (S.source==='All' || l.source===S.source) &&
+    (!q || [l.name,l.city,l.zip,l.phone,l.notes].join(' ').toLowerCase().includes(q)))
+    .sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt));
+}
+function leadsHTML(){
+  const arr = filtered();
+  const counts = k => k==='All' ? S.leads.length : S.leads.filter(l => GROUPS[k].includes(l.stage)).length;
+  const names = {Active:'Working', Jobs:'Booked jobs', Won:'Won', Lost:'Lost', All:'Everything'};
+  return `
+    <div style="height:16px"></div>
+    <input class="search" id="q" type="search" placeholder="Search by name, city, ZIP or phone" value="${esc(S.q)}" autocomplete="off">
+    <div class="filters">${['Active','Jobs','Won','Lost','All'].map(k => `<button class="chip ${S.filter===k?'on':''}" data-filter="${k}">${names[k]} ${counts(k)}</button>`).join('')}</div>
+    <div class="filters">${['All', ...S.cfg.sources].map(s => `<button class="chip ${S.source===s?'on':''}" data-source="${esc(s)}">${esc(s==='All'?'Any source':s)}</button>`).join('')}</div>
+    ${sect(names[S.filter], arr.length)}
+    <div class="list">${arr.length ? arr.map(l => leadRow(l, nextFor(l))).join('') : '<div class="empty">No leads match. Try another filter, or add one with the Lead button.</div>'}</div>
+    <div style="height:28px"></div>`;
+}
+
+function metrics(){
+  let collected=0, paidCount=0, booked=0, open=0, openValue=0, won=0, lost=0, leadSpend=0, cleanerPaid=0, fees=0;
+  S.leads.forEach(l => {
+    const q = Number(l.quote)||0;
+    if (l.paid) { collected += q; paidCount++; cleanerPaid += Number(l.cleanerPay ?? q*S.cfg.cleanerShare)||0; fees += q*.029+.30; }
+    else if (GROUPS.Jobs.includes(l.stage)) booked += q;
+    if (GROUPS.Active.includes(l.stage)) { open++; openValue += q; }
+    if (GROUPS.Won.includes(l.stage) || GROUPS.Jobs.includes(l.stage)) won++;
+    if (l.stage==='Lost') lost++;
+    leadSpend += Number(l.leadCost)||0;
+  });
+  const keep = collected - cleanerPaid - fees - leadSpend;
+  return {collected, paidCount, booked, open, openValue, won, lost, winRate: (won+lost) ? won/(won+lost) : null, leadSpend, cleanerPaid, fees, keep, tax: Math.max(0, keep*S.cfg.taxReserve)};
+}
+const r2 = n => Math.round(n*100)/100;
+function numsHTML(){
+  const m = metrics();
+  const by = {};
+  S.leads.forEach(l => {
+    const s = l.source || 'Other'; by[s] = by[s] || {leads:0, won:0, lost:0, rev:0};
+    by[s].leads++; if (GROUPS.Won.includes(l.stage)||GROUPS.Jobs.includes(l.stage)) by[s].won++; if (l.stage==='Lost') by[s].lost++;
+    if (l.paid) by[s].rev += Number(l.quote)||0;
+  });
+  const reasons = {};
+  S.leads.filter(l => l.stage==='Lost').forEach(l => { const r = l.lostReason || 'Not set'; reasons[r] = (reasons[r]||0)+1; });
+  return `
+    <div class="stats">
+      <div class="stat"><div class="k">Collected</div><div class="v">${money(m.collected)}</div></div>
+      <div class="stat"><div class="k">Booked, not paid</div><div class="v">${money(m.booked)}</div></div>
+      <div class="stat"><div class="k">Lead fees logged</div><div class="v">${money(r2(m.leadSpend))}</div></div>
+      <div class="stat"><div class="k">Win rate</div><div class="v">${m.winRate==null?'—':Math.round(m.winRate*100)+'%'}</div></div>
+    </div>
+    ${sect('Where the money went')}
+    <div class="panel tablewrap"><table class="pc">
+      <tr><td>Collected</td><td>${money(m.collected)}</td></tr>
+      <tr><td>Cleaner pay</td><td>−${money(r2(m.cleanerPaid))}</td></tr>
+      <tr><td>Card fees (est.)</td><td>−${money(r2(m.fees))}</td></tr>
+      <tr><td>Lead fees logged</td><td>−${money(r2(m.leadSpend))}</td></tr>
+      <tr><td class="strong">Sonoran keeps</td><td class="strong">${money(r2(m.keep))}</td></tr>
+      <tr><td>Set aside for taxes (${Math.round(S.cfg.taxReserve*100)}%)</td><td>${money(r2(m.tax))}</td></tr>
+    </table></div>
+    <p class="note">Lead fees only count what's typed into each lead, so add Thumbtack fees as they come in.</p>
+    ${sect('Which sources win')}
+    <div class="panel tablewrap"><table class="pc">
+      <tr><th>Source</th><th>Leads</th><th>Won</th><th>Lost</th><th>Win %</th><th>Paid</th></tr>
+      ${Object.entries(by).sort((a,b)=>b[1].leads-a[1].leads).map(([s,v]) => `<tr><td>${esc(s)}</td><td>${v.leads}</td><td>${v.won}</td><td>${v.lost}</td><td>${(v.won+v.lost)?Math.round(v.won/(v.won+v.lost)*100)+'%':'—'}</td><td>${money(v.rev)}</td></tr>`).join('')}
+    </table></div>
+    ${sect('Why we lost')}
+    <div class="panel tablewrap"><table class="pc">
+      ${Object.keys(reasons).length ? Object.entries(reasons).sort((a,b)=>b[1]-a[1]).map(([r,n]) => `<tr><td>${esc(r)}</td><td>${n}</td></tr>`).join('') : '<tr><td>No lost leads yet. When one goes, mark it Lost and pick the reason.</td><td></td></tr>'}
+    </table></div>
+    <div style="height:28px"></div>`;
+}
+
+function pricesHTML(){
+  const svcs = ['biweekly','onetime','deep','moveout'];
+  return `
+    ${sect('Quick price')}
+    <div class="panel">
+      <div class="grid">
+        <label class="f">Service<select id="pc-svc">${svcs.map(s => `<option value="${s}">${esc(S.cfg.services[s])}</option>`).join('')}</select></label>
+        <label class="f">Square feet<input id="pc-sqft" type="number" inputmode="numeric" placeholder="2000" value="2000"></label>
+      </div>
+      <div id="pc-out"></div>
+    </div>
+    ${sect('Price card')}
+    <div class="panel tablewrap" style="padding:8px"><table class="pc">
+      <tr><th>Sq ft</th>${svcs.map(s => `<th>${({biweekly:'Biweekly',onetime:'One-time',deep:'Deep',moveout:'Move-out'})[s]}</th>`).join('')}</tr>
+      ${S.cfg.tiers.map(t => `<tr><td>${esc(t.label.replace(' sq ft','').replace('Up to ','≤ '))}</td>${svcs.map(s => `<td class="strong">${money(t[s])}</td>`).join('')}</tr>`).join('')}
+      <tr><td>3,500+</td><td colspan="4" style="text-align:left">Walkthrough first, then quote</td></tr>
+    </table></div>
+    ${sect('Rules')}
+    <div class="panel"><ul class="rules">${S.cfg.rules.map(r => `<li>${esc(r)}</li>`).join('')}</ul></div>
+    ${sect('Payment links')}
+    <div class="list">
+      ${Object.entries(S.cfg.stripeLinks).map(([k,v]) => `<div class="reply"><div class="rl">${k==='junk'?'Junk removal':'Cleaning'}</div><div class="rt" style="word-break:break-all">${esc(v)}</div><button class="btn sm pri" data-copy="${esc(v)}">Copy link</button></div>`).join('')}
+    </div>
+    ${sect('Target ZIPs', S.cfg.targetZips.length)}
+    <div class="panel zips">${S.cfg.targetZips.map(z => `<span class="tag green">${esc(z)}</span>`).join('')}</div>
+    <div style="height:28px"></div>`;
+}
+function pcOut(){
+  const svc = $('#pc-svc')?.value, sqft = $('#pc-sqft')?.value, out = $('#pc-out'); if (!out) return;
+  const p = cardPrice(svc, sqft);
+  if (!p) { out.innerHTML = `<div class="warn" style="margin-top:12px">${sqft > 3500 ? 'Over 3,500 sq ft: book a walkthrough first.' : 'Type the square footage.'}</div>`; return; }
+  const s = split(p);
+  out.innerHTML = `<div class="calc"><span class="q">${money(p)}</span><span class="note">Cleaner gets ${money(r2(s.cleaner))}, card fee ${money(r2(s.fee))}, Sonoran keeps <b>${money(r2(s.keep))}</b></span></div>`;
+}
+
+function repliesHTML(){
+  return `<p class="note" style="margin-top:16px">Open a lead to get these filled in with the customer's name and price.</p>
+    <div class="list">${S.cfg.replies.map(r => `<div class="reply"><div class="rl">${esc(r.label)}</div><div class="rt">${esc(r.text)}</div><button class="btn sm pri" data-copy="${esc(r.text)}">Copy</button></div>`).join('')}</div>
+    <div style="height:28px"></div>`;
+}
+
+/* ---------- lead sheet ---------- */
+function sheetHTML(l){
+  if (!l) return '';
+  const nx = nextFor(l);
+  const cp = cardPrice(l.service, l.sqft);
+  const below = cp && l.quote && Number(l.quote) < cp;
+  const sug = suggestedReplyId(l);
+  const sel = (name, val, opts) => `<select data-f="${name}">${opts.map(([v,t]) => `<option value="${esc(v)}" ${String(val??'')===String(v)?'selected':''}>${esc(t)}</option>`).join('')}</select>`;
+  const inp = (name, val, type='text', extra='') => `<input data-f="${name}" type="${type}" value="${esc(val??'')}" ${extra}>`;
+  const replyCard = r => { const t = fillReply(r.text, l); return `<div class="reply ${r.id===sug?'sug':''}"><div class="rl">${esc(r.label)}${r.id===sug?'<span class="tag copper">Send this next</span>':''}</div><div class="rt">${esc(t)}</div>
+    <div class="btns"><button class="btn sm" data-copy="${esc(t)}">Copy</button><button class="btn sm cop wide" data-copysent="${esc(t)}" data-rid="${esc(r.id)}">Copy and mark sent</button></div></div>`; };
+  const top = sug ? S.cfg.replies.filter(r => r.id===sug) : [];
+  const rest = S.cfg.replies.filter(r => r.id!==sug);
+  const u = nx ? urgency(nx.due) : '';
+  const quick = [];
+  quick.push(`<button class="btn pri" data-act="messaged">${ICON.send}Messaged</button>`);
+  quick.push(`<button class="btn" data-act="theyreplied">${ICON.inbox}They replied</button>`);
+  if (l.stage==='Booked') quick.push(`<button class="btn grn" data-act="done">${ICON.check}Job done</button>`);
+  if (!l.paid && (l.stage==='Done'||l.stage==='Booked')) quick.push(`<button class="btn cop" data-act="paid">${ICON.dollar}Mark paid</button>`);
+  if (l.stage==='Paid') quick.push(`<button class="btn" data-act="reviewasked">${ICON.star}Review asked</button>`);
+  if (l.stage==='Review asked') quick.push(`<button class="btn grn" data-act="recurring">${ICON.repeat}Now recurring</button>`);
+  return `<div class="scrim" data-close></div>
+  <div class="sheet" role="dialog" aria-label="${esc(l.name)}">
+    <div class="head"><span class="t">${esc(l.name)}<span class="s">${esc(S.cfg.services[l.service]||'')} · ${esc(l.stage)}${l.city?' · '+esc(l.city):''}</span></span><button class="x" data-close aria-label="Close">×</button></div>
+    <div class="body">
+      ${nx ? `<div class="due ${u}"><b>${esc(nx.label)}</b><span>${esc(fmtDT(nx.due))}, ${esc(rel(nx.due))}</span></div>` : ''}
+
+      <div class="sec"><div class="actions">${quick.join('')}</div></div>
+
+      <div class="sec"><div class="lbl">Send next</div><div class="list">
+        ${top.map(replyCard).join('')}
+        <details class="more"><summary>All replies (${rest.length})</summary><div class="list">${rest.map(replyCard).join('')}</div></details>
+      </div></div>
+
+      <div class="sec"><div class="lbl">Price</div>
+        <div class="panel"><div class="pricebox">
+          <div><div class="k">Quote</div><div class="q">${money(l.quote)}</div></div>
+          <div><div class="k">Card price</div><div class="c">${cp ? money(cp) : (l.service==='junk'||l.service==='commercial') ? 'Custom quote' : l.sqft > 3500 ? 'Walkthrough' : 'Add sq ft'}</div></div>
+          ${cp && cp !== Number(l.quote) ? `<button class="btn sm" data-act="usecard">Use ${money(cp)}</button>` : ''}
+        </div>
+        ${below ? `<div class="warn" style="margin-top:10px">${money(cp - l.quote)} below the card. Only honor it if it was already promised.</div>` : ''}
+        ${l.quote ? `<div class="note" style="margin-top:8px">Cleaner gets ${money(r2(split(l.quote).cleaner))}. Sonoran keeps ${money(r2(split(l.quote).keep))} after card fees.</div>` : ''}
+        </div>
+      </div>
+
+      <div class="sec"><div class="lbl">Stage</div><div class="stages">${STAGES.map(s => `<button class="chip ${l.stage===s?'on':''}" data-stage="${s}">${s}</button>`).join('')}</div></div>
+
+      ${l.stage==='Lost' || l.stage==='Paid' || l.stage==='Review asked' ? `<div class="sec"><div class="lbl">${l.stage==='Lost'?'Why we lost it':'Looking back'}</div><div class="grid">
+        ${l.stage==='Lost' ? `<label class="f full">Reason${sel('lostReason', l.lostReason, [['','Pick one'], ...LOST_REASONS.map(r=>[r,r])])}</label>` : ''}
+        <label class="f full">What did I do right?<textarea data-f="didRight">${esc(l.didRight)}</textarea></label>
+        <label class="f full">What would I do differently next time?<textarea data-f="doDifferent">${esc(l.doDifferent)}</textarea></label>
+      </div></div>` : ''}
+
+      <div class="sec"><div class="lbl">Next step</div><div class="grid">
+        <label class="f full">What needs to happen<input data-f="nextAction" value="${esc(l.nextAction||'')}" placeholder="Leave blank to use the follow-up timer"></label>
+        <label class="f">When${inp('nextDue', toLocalInput(l.nextDue), 'datetime-local')}</label>
+        <div style="display:flex;align-items:flex-end"><button class="btn sm" data-act="clearnext" style="width:100%">Clear next step</button></div>
+      </div></div>
+
+      <div class="sec"><div class="lbl">Details</div><div class="grid">
+        <label class="f">Name${inp('name', l.name)}</label>
+        <label class="f">Phone${inp('phone', l.phone, 'tel')}</label>
+        <label class="f">Source${sel('source', l.source, S.cfg.sources.map(s=>[s,s]))}</label>
+        <label class="f">Service${sel('service', l.service, Object.entries(S.cfg.services))}</label>
+        <label class="f">ZIP${inp('zip', l.zip, 'text', 'inputmode="numeric" maxlength="5"')}</label>
+        <label class="f">City${inp('city', l.city)}</label>
+        <label class="f">Square feet${inp('sqft', l.sqft, 'number', 'inputmode="numeric"')}</label>
+        <label class="f">Quote ($)${inp('quote', l.quote, 'number', 'inputmode="decimal"')}</label>
+        <label class="f">Bedrooms${inp('beds', l.beds, 'number', 'inputmode="numeric"')}</label>
+        <label class="f">Bathrooms${inp('baths', l.baths, 'number', 'inputmode="decimal" step="0.5"')}</label>
+        <label class="f">Pets${sel('pets', l.pets, [['','Not asked'],['No','No'],['Yes','Yes']])}</label>
+        <label class="f">Lead fee ($)${inp('leadCost', l.leadCost, 'number', 'inputmode="decimal" step="0.01"')}</label>
+        <label class="f">Job date${inp('jobDate', toLocalInput(l.jobDate), 'datetime-local')}</label>
+        <label class="f">Cleaner${inp('cleaner', l.cleaner)}</label>
+        <label class="f">Cleaner pay ($)${inp('cleanerPay', l.cleanerPay, 'number', 'inputmode="decimal"')}</label>
+        <label class="f">Address or gate code${inp('address', l.address)}</label>
+        <label class="f full">Notes<textarea data-f="notes">${esc(l.notes)}</textarea></label>
+      </div></div>
+
+      <div class="sec"><div class="lbl">History</div><div class="hist">${(l.history||[]).map(h => `<div><b>${esc(h.by)}</b>, ${esc(fmtDT(h.t))}<br>${esc(h.text)}</div>`).join('') || '<div>Nothing logged yet.</div>'}</div></div>
+      <div style="height:20px"></div>
+    </div>
+  </div>`;
+}
+
+function addHTML(){
+  return `<div class="scrim" data-closeadd></div>
+  <div class="sheet" role="dialog" aria-label="Add a lead">
+    <div class="head"><span class="t">New lead<span class="s">The price fills in from the card</span></span><button class="x" data-closeadd aria-label="Close">×</button></div>
+    <form class="body" id="addform" autocomplete="off">
+      <div class="grid" style="margin-top:14px">
+        <label class="f full">Name<input name="name" required placeholder="First and last"></label>
+        <label class="f">Phone<input name="phone" type="tel" placeholder="Optional"></label>
+        <label class="f">Came from<select name="source">${S.cfg.sources.map(s => `<option>${esc(s)}</option>`).join('')}</select></label>
+        <label class="f">Service<select name="service" id="add-svc">${Object.entries(S.cfg.services).map(([k,v]) => `<option value="${k}" ${k==='biweekly'?'selected':''}>${esc(v)}</option>`).join('')}</select></label>
+        <label class="f">ZIP<input name="zip" inputmode="numeric" maxlength="5"></label>
+        <label class="f">Square feet<input name="sqft" id="add-sqft" type="number" inputmode="numeric"></label>
+        <label class="f">Quote ($)<input name="quote" id="add-quote" type="number" inputmode="decimal" placeholder="From the card"></label>
+        <label class="f">Bedrooms<input name="beds" type="number" inputmode="numeric"></label>
+        <label class="f">Bathrooms<input name="baths" type="number" inputmode="decimal" step="0.5"></label>
+        <label class="f">Lead fee ($)<input name="leadCost" type="number" inputmode="decimal" step="0.01"></label>
+        <label class="f">Pets<select name="pets"><option value="">Not asked</option><option>No</option><option>Yes</option></select></label>
+        <label class="f full">Notes<textarea name="notes" placeholder="What they asked for"></textarea></label>
+      </div>
+      <div id="add-hint" class="note" style="margin-top:10px;font-weight:600"></div>
+      <div class="btns" style="margin-top:16px"><button class="btn cop wide" type="submit" style="min-height:54px;font-size:17px">Save lead</button></div>
+    </form>
+  </div>`;
+}
+
+/* ---------- binding ---------- */
+function bind(){
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); window.scrollTo(0,0); });
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { S.open = b.dataset.open; render(); });
+  document.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { S.filter = b.dataset.filter; render(); });
+  document.querySelectorAll('[data-source]').forEach(b => b.onclick = () => { S.source = b.dataset.source; render(); });
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(b.dataset.copy));
+  $('#fab').onclick = () => { S.adding = true; render(); $('#addform [name=name]')?.focus(); };
+  const q = $('#q'); if (q) q.oninput = () => { S.q = q.value; const pos = q.selectionStart; render(); const nq = $('#q'); nq.focus(); nq.setSelectionRange(pos,pos); };
+  const ps = $('#pc-svc'), pq = $('#pc-sqft'); if (ps) { ps.onchange = pcOut; pq.oninput = pcOut; pcOut(); }
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { S.open = null; render(); });
+  document.querySelectorAll('[data-closeadd]').forEach(b => b.onclick = () => { S.adding = false; render(); });
+  const of = $('#oneform'); if (of) of.onsubmit = e => { e.preventDefault(); const v = $('#onein').value.trim(); if (!v) return;
+    const prev = S.daily.days[todayKey()]; S.daily.days[todayKey()] = {task:v, done:!!prev?.done, setBy:S.me, by:prev?.by||''}; S.editOne=false; render(); saveDaily('Set today\'s #1'); };
+  document.querySelectorAll('[data-one]').forEach(b => b.onclick = () => {
+    const t = S.daily.days[todayKey()]; const a = b.dataset.one;
+    if (a==='edit') { S.editOne = true; render(); $('#onein')?.focus(); return; }
+    if (a==='done') { t.done = true; t.by = S.me; t.doneAt = nowIso(); toast('#1 done. Nice.'); }
+    if (a==='undo') { t.done = false; t.by = ''; }
+    render(); saveDaily(a==='done' ? 'Finished today\'s #1' : 'Reopened today\'s #1');
+  });
+  if (S.open) bindSheet(S.leads.find(l => l.id===S.open));
+  if (S.adding) bindAdd();
+}
+const NUM = ['sqft','quote','beds','baths','leadCost','cleanerPay'];
+function bindSheet(l){
+  if (!l) return;
+  document.querySelectorAll('.sheet [data-f]').forEach(el => el.onchange = () => {
+    const f = el.dataset.f; let v = el.value;
+    if (NUM.includes(f)) v = v === '' ? null : Number(v);
+    if (f==='jobDate' || f==='nextDue') v = fromLocalInput(v);
+    const ch = {[f]: v};
+    if (f==='sqft' || f==='service') { const p = cardPrice(f==='service'?v:l.service, f==='sqft'?v:l.sqft); if (p && (l.quote==null || l.stage==='New')) ch.quote = p; }
+    const label = {nextAction:'Next step', nextDue:'Next step time', jobDate:'Job date'}[f] || f;
+    update(l, ch, ['notes','didRight','doDifferent'].includes(f) ? `Updated ${label}` : `${label}: ${v ?? '—'}`);
+  });
+  document.querySelectorAll('.sheet [data-stage]').forEach(b => b.onclick = () => {
+    const st = b.dataset.stage; if (st === l.stage) return;
+    const ch = {stage: st};
+    if (st==='Paid') ch.paid = true;
+    if (st==='Review asked') { ch.reviewAsked = true; ch.paid = true; }
+    if (st==='Lost') { ch.nextAction = ''; ch.nextDue = null; }
+    update(l, ch, `Stage → ${st}`);
+  });
+  document.querySelectorAll('.sheet [data-act]').forEach(b => b.onclick = () => act(l, b.dataset.act));
+  document.querySelectorAll('.sheet [data-copysent]').forEach(b => b.onclick = async () => { await copy(b.dataset.copysent); act(l, 'messaged', b.dataset.rid); });
+}
+function act(l, a, rid){
+  const label = rid ? (S.cfg.replies.find(r => r.id===rid)?.label || rid) : null;
+  if (a==='messaged') {
+    const ch = {lastOutAt: nowIso(), nextAction:'', nextDue:null};
+    if (l.stage==='New') { ch.stage = 'Replied'; ch.followStep = 0; }
+    else if (['Replied','Quoted','Follow-up'].includes(l.stage)) ch.followStep = l.lastOutAt ? Math.min((l.followStep||0)+1, S.cfg.followUp.steps.length) : (l.followStep||0);
+    if (rid==='review_referral') ch.reviewAsked = true, ch.stage = l.stage==='Paid' ? 'Review asked' : l.stage;
+    update(l, ch, label ? `Sent: ${label}` : 'Messaged them');
+  }
+  if (a==='theyreplied') update(l, {followStep:0, lastOutAt:null, nextAction:'Reply to them', nextDue: nowIso()}, 'Customer replied');
+  if (a==='done') update(l, {stage:'Done', nextAction:'', nextDue:null}, 'Job done');
+  if (a==='paid') update(l, {stage:'Paid', paid:true, nextAction:'', nextDue:null}, `Paid ${money(l.quote)}`);
+  if (a==='reviewasked') update(l, {stage:'Review asked', reviewAsked:true, nextAction:'', nextDue:null}, 'Review asked');
+  if (a==='recurring') update(l, {stage:'Recurring'}, 'Became a recurring client');
+  if (a==='usecard') update(l, {quote: cardPrice(l.service, l.sqft)}, `Quote set to card price ${money(cardPrice(l.service, l.sqft))}`);
+  if (a==='clearnext') update(l, {nextAction:'', nextDue:null}, 'Cleared next step');
+}
+function bindAdd(){
+  const f = $('#addform'), svc = $('#add-svc'), sq = $('#add-sqft'), qt = $('#add-quote'), hint = $('#add-hint');
+  const z = f.querySelector('[name=zip]');
+  const fill = () => {
+    const p = cardPrice(svc.value, sq.value);
+    if (p) { qt.placeholder = 'Card: $' + p; }
+    const parts = [];
+    if (p) parts.push('Card price ' + money(p));
+    if (sq.value > 3500) parts.push('Over 3,500 sq ft: walkthrough first');
+    if (z.value.length===5) parts.push(inTarget(z.value) ? 'In a target ZIP' : 'Outside the target ZIPs');
+    hint.textContent = parts.join(' · ');
+  };
+  svc.onchange = fill; sq.oninput = fill; z.oninput = fill; fill();
+  f.onsubmit = e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(f).entries());
+    NUM.forEach(k => { if (k in d) d[k] = d[k]==='' ? null : Number(d[k]); });
+    const lead = {
+      id: uid(d.name), name: d.name.trim(), phone: d.phone||'', source: d.source, zip: d.zip||'', city:'',
+      service: d.service, sqft: d.sqft, beds: d.beds, baths: d.baths, pets: d.pets||'',
+      quote: d.quote ?? cardPrice(d.service, d.sqft), stage:'New', createdAt: nowIso(), lastOutAt:null, followStep:0,
+      nextAction:'', nextDue:null, jobDate:null, cleaner:'', cleanerPay:null, leadCost: d.leadCost, paid:false, reviewAsked:false,
+      lostReason:'', didRight:'', doDifferent:'', address:'', notes: d.notes||'', history:[]
+    };
+    S.leads.unshift(lead); S.adding = false; S.open = lead.id; S.tab = 'today';
+    update(lead, {}, `Added (${lead.source})`);
+    toast('Lead added');
+  };
+}
+
+/* ---------- setup ---------- */
+function setupHTML(){
+  return `<div class="setup">${RAYS}<div class="in">
+    <div class="brand">${ICON.logo}Sonoran</div>
+    <h1>Owners only</h1>
+    <p>Unlock with your GitHub key. It stays on this phone.</p>
+    <form id="setup" autocomplete="off">
+      <label class="f">Who are you?<select name="me">${['Tay','JE','JC','RJ'].map(n => `<option ${S.me===n?'selected':''}>${n}</option>`).join('')}</select></label>
+      <label class="f">GitHub key<input name="token" type="password" required value="${esc(S.token)}" placeholder="github_pat_..."></label>
+      <label class="f">Data repo<input name="repo" value="${esc(S.repo)}"></label>
+      <div id="setup-err" class="warn" style="margin:8px 0;color:#FF9C8F"></div>
+      <button class="btn cop" type="submit">Unlock</button>
+    </form>
+  </div></div>`;
+}
+function bindSetup(){
+  const f = $('#setup'); if (!f) return;
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(f).entries());
+    S.me = d.me; S.token = d.token.trim(); S.repo = d.repo.trim();
+    try { await load(); LS.set('me', S.me); LS.set('token', S.token); LS.set('repo', S.repo); render(); }
+    catch(err){ S.cfg = null; $('#setup-err').textContent = err.message; }
+  };
+}
+
+/* ---------- boot ---------- */
+async function boot(){
+  if (S.local && !S.me) S.me = 'Tay';
+  if (S.token || S.local) {
+    try { await load(); } catch(e) { S.cfg = null; render(); const el = $('#setup-err'); if (el) el.textContent = e.message; return; }
+  }
+  render();
+  setInterval(() => { if (!S.open && !S.adding && document.visibilityState==='visible') render(); }, 60000);
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState==='visible' && S.cfg && !S.dirty.size && !saving) { try { await load(); render(); } catch(e){ setSync('err', e.message); } }
+  });
+}
+window.__sonoran = S;
+boot();
+})();
+</script>
+</body>
+</html>
