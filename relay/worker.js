@@ -132,8 +132,19 @@ async function handleThumbtack(body, env) {
     const id = 'tt-' + msg.negotiationID;
     let name = msg.customer?.displayName || 'Thumbtack customer';
     await edit(env, 'data/leads.json', { version: 1, leads: [] }, d => {
-      const lead = d.leads.find(l => l.id === id || l.ttId === msg.negotiationID);
-      if (!lead) return false;
+      const dn = String(msg.customer?.displayName || '').toLowerCase().trim();
+      let lead = d.leads.find(l => l.id === id || l.ttId === msg.negotiationID);
+      // Older leads were typed in by hand: match them by customer name, then remember the Thumbtack ID.
+      if (!lead && dn) lead = d.leads.find(l => !l.ttId && String(l.name || '').toLowerCase().replace(/\./g, '').startsWith(dn.split(' ')[0]) && (dn.split(' ')[1] ? String(l.name).toLowerCase().includes(dn.split(' ')[1][0]) : true));
+      if (!lead) {
+        lead = { id, ttId: msg.negotiationID, name: msg.customer?.displayName || 'Thumbtack customer', phone: '', source: 'Thumbtack direct', zip: '', city: '',
+          service: 'onetime', sqft: null, beds: null, baths: null, pets: '', quote: null, stage: 'Replied', createdAt: azIso(), lastOutAt: null, followStep: 0,
+          nextAction: '', nextDue: null, jobDate: null, cleaner: '', cleanerPay: null, leadCost: null, paid: false, reviewAsked: false,
+          lostReason: '', didRight: '', doDifferent: '', address: '', notes: '', history: [] };
+        d.leads.unshift(lead);
+      }
+      lead.ttId = lead.ttId || msg.negotiationID;
+      if (lead.stage === 'Lost') lead.stage = 'Follow-up';
       name = lead.name;
       lead.followStep = 0; lead.lastOutAt = null;
       lead.nextAction = 'They replied. Answer them'; lead.nextDue = azIso();
