@@ -221,14 +221,16 @@ ul.rules{margin:0;padding-left:20px} ul.rules li{margin:6px 0}
 'use strict';
 const TZ = 'America/Phoenix';
 const AZ_OFFSET = '-07:00';
-const STAGES = ['New','Replied','Quoted','Follow-up','Booked','Done','Paid','Review asked','Recurring','Lost'];
+const STAGES = ['New','Replied','Quoted','Follow-up','Booked','Done','Paid','Review asked','Recurring','Lost','Rejected'];
 const GROUPS = {
   Active: ['New','Replied','Quoted','Follow-up'],
   Jobs: ['Booked','Done'],
   Won: ['Paid','Review asked','Recurring'],
-  Lost: ['Lost']
+  Lost: ['Lost'],
+  Rejected: ['Rejected']
 };
 const LOST_REASONS = ['Speed (not 1st/2nd)','Price','No cleaner','Ghosted','Out of area','Went with another pro','Other'];
+const REJECT_REASONS = ['Out of area','Below our price floor','No cleaner available','Job not a fit','Too far / not worth the drive','Other'];
 const LS = {
   get(k){ try { return localStorage.getItem('sonoran.'+k); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem('sonoran.'+k, v); } catch(e){} },
@@ -321,7 +323,7 @@ function suggestedReplyId(lead){
 
 /* ---------- next action engine ---------- */
 function nextFor(lead){
-  if (lead.stage === 'Lost' || lead.stage === 'Recurring' && !lead.nextAction) return null;
+  if (lead.stage === 'Lost' || lead.stage === 'Rejected' || lead.stage === 'Recurring' && !lead.nextAction) return null;
   if (lead.nextAction && lead.nextDue) return {label: lead.nextAction, due: lead.nextDue, manual:true};
   const steps = S.cfg.followUp.steps;
   if (lead.stage === 'New') {
@@ -469,6 +471,7 @@ const ICON = {
   check:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>`,
   dollar:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>`,
   star:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>`,
+  x:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
   repeat:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>`
 };
 
@@ -561,6 +564,7 @@ function stageColor(st){
   if (GROUPS.Jobs.includes(st)) return 'blue';
   if (GROUPS.Won.includes(st)) return 'green';
   if (st==='Lost') return 'red';
+  if (st==='Rejected') return '';
   return '';
 }
 const sect = (title, n) => `<div class="sect"><h3>${title}</h3>${n!=null?`<span class="n">${n}</span>`:''}</div>`;
@@ -596,11 +600,11 @@ function filtered(){
 function leadsHTML(){
   const arr = filtered();
   const counts = k => k==='All' ? S.leads.length : S.leads.filter(l => GROUPS[k].includes(l.stage)).length;
-  const names = {Active:'Working', Jobs:'Booked jobs', Won:'Won', Lost:'Lost', All:'Everything'};
+  const names = {Active:'Working', Jobs:'Booked jobs', Won:'Won', Lost:'Lost', Rejected:'Rejected', All:'Everything'};
   return `
     <div style="height:16px"></div>
     <input class="search" id="q" type="search" placeholder="Search by name, city, ZIP or phone" value="${esc(S.q)}" autocomplete="off">
-    <div class="filters">${['Active','Jobs','Won','Lost','All'].map(k => `<button class="chip ${S.filter===k?'on':''}" data-filter="${k}">${names[k]} ${counts(k)}</button>`).join('')}</div>
+    <div class="filters">${['Active','Jobs','Won','Lost','Rejected','All'].map(k => `<button class="chip ${S.filter===k?'on':''}" data-filter="${k}">${names[k]} ${counts(k)}</button>`).join('')}</div>
     <div class="filters">${['All', ...S.cfg.sources].map(s => `<button class="chip ${S.source===s?'on':''}" data-source="${esc(s)}">${esc(s==='All'?'Any source':s)}</button>`).join('')}</div>
     ${sect(names[S.filter], arr.length)}
     <div class="list">${arr.length ? arr.map(l => leadRow(l, nextFor(l))).join('') : '<div class="empty">No leads match. Try another filter, or add one with the Lead button.</div>'}</div>
@@ -723,6 +727,7 @@ function sheetHTML(l){
   if (!l.paid && (l.stage==='Done'||l.stage==='Booked')) quick.push(`<button class="btn cop" data-act="paid">${ICON.dollar}Mark paid</button>`);
   if (l.stage==='Paid') quick.push(`<button class="btn" data-act="reviewasked">${ICON.star}Review asked</button>`);
   if (l.stage==='Review asked') quick.push(`<button class="btn grn" data-act="recurring">${ICON.repeat}Now recurring</button>`);
+  if (GROUPS.Active.includes(l.stage)) quick.push(`<button class="btn" data-act="reject">${ICON.x}Reject</button>`);
   return `<div class="scrim" data-close></div>
   <div class="sheet" role="dialog" aria-label="${esc(l.name)}">
     <div class="head"><span class="t">${esc(l.name)}<span class="s">${esc(S.cfg.services[l.service]||'')} · ${esc(l.stage)}${l.city?' · '+esc(l.city):''}</span></span><button class="x" data-close aria-label="Close">×</button></div>
@@ -749,8 +754,9 @@ function sheetHTML(l){
 
       <div class="sec"><div class="lbl">Stage</div><div class="stages">${STAGES.map(s => `<button class="chip ${l.stage===s?'on':''}" data-stage="${s}">${s}</button>`).join('')}</div></div>
 
-      ${l.stage==='Lost' || l.stage==='Paid' || l.stage==='Review asked' ? `<div class="sec"><div class="lbl">${l.stage==='Lost'?'Why we lost it':'Looking back'}</div><div class="grid">
+      ${['Lost','Rejected','Paid','Review asked'].includes(l.stage) ? `<div class="sec"><div class="lbl">${l.stage==='Lost'?'Why we lost it':l.stage==='Rejected'?'Why we rejected it':'Looking back'}</div><div class="grid">
         ${l.stage==='Lost' ? `<label class="f full">Reason${sel('lostReason', l.lostReason, [['','Pick one'], ...LOST_REASONS.map(r=>[r,r])])}</label>` : ''}
+        ${l.stage==='Rejected' ? `<label class="f full">Reason${sel('lostReason', l.lostReason, [['','Pick one'], ...REJECT_REASONS.map(r=>[r,r])])}</label>` : ''}
         <label class="f full">What did I do right?<textarea data-f="didRight">${esc(l.didRight)}</textarea></label>
         <label class="f full">What would I do differently next time?<textarea data-f="doDifferent">${esc(l.doDifferent)}</textarea></label>
       </div></div>` : ''}
@@ -853,7 +859,7 @@ function bindSheet(l){
     const ch = {stage: st};
     if (st==='Paid') ch.paid = true;
     if (st==='Review asked') { ch.reviewAsked = true; ch.paid = true; }
-    if (st==='Lost') { ch.nextAction = ''; ch.nextDue = null; }
+    if (st==='Lost' || st==='Rejected') { ch.nextAction = ''; ch.nextDue = null; }
     update(l, ch, `Stage → ${st}`);
   });
   document.querySelectorAll('.sheet [data-act]').forEach(b => b.onclick = () => act(l, b.dataset.act));
@@ -875,6 +881,7 @@ function act(l, a, rid){
   if (a==='recurring') update(l, {stage:'Recurring'}, 'Became a recurring client');
   if (a==='usecard') update(l, {quote: cardPrice(l.service, l.sqft)}, `Quote set to card price ${money(cardPrice(l.service, l.sqft))}`);
   if (a==='clearnext') update(l, {nextAction:'', nextDue:null}, 'Cleared next step');
+  if (a==='reject') update(l, {stage:'Rejected', nextAction:'', nextDue:null}, 'Rejected the lead');
 }
 function bindAdd(){
   const f = $('#addform'), svc = $('#add-svc'), sq = $('#add-sqft'), qt = $('#add-quote'), hint = $('#add-hint');
