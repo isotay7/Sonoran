@@ -192,7 +192,7 @@ async function handleThumbtack(body, env) {
       let changed = false;
       for (const [k, v] of Object.entries(fill)) if ((existing[k] === '' || existing[k] == null) && v !== '' && v != null) { existing[k] = v; changed = true; }
       if (existing.service === 'onetime' && service !== 'onetime') { existing.service = service; changed = true; }
-      if (existing.quote == null) { const q = priceFor(cfg, existing.service, existing.sqft); if (q) { existing.quote = q; changed = true; } }
+      if (existing.quote == null) { const q = priceFor(cfg, existing.service, existing.sqft) ?? money(n.estimate?.total); if (q) { existing.quote = q; changed = true; } }
       return changed ? undefined : false;
     }
     d.leads.unshift({
@@ -224,7 +224,7 @@ async function handleManual(b, env) {
     d.leads.unshift({
       id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Date.now().toString(36), name, phone: b.phone || '', source: b.source || 'Website',
       zip: String(b.zip || ''), city: b.city || '', service, sqft, beds: b.beds ?? null, baths: b.baths ?? null, pets: '',
-      quote: priceFor(cfg, service, sqft) ?? money(n.estimate?.total), stage: 'New', createdAt: azIso(), lastOutAt: null, followStep: 0,
+      quote: priceFor(cfg, service, sqft), stage: 'New', createdAt: azIso(), lastOutAt: null, followStep: 0,
       nextAction: '', nextDue: null, jobDate: null, cleaner: '', cleanerPay: null, leadCost: null,
       paid: false, reviewAsked: false, lostReason: '', didRight: '', doDifferent: '', address: '',
       notes: String(b.notes || b.message || '').slice(0, 1500), history: [{ t: azIso(), by: 'Relay', text: `New lead from ${b.source || 'Website'}` }]
