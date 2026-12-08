@@ -184,11 +184,21 @@ async function handleThumbtack(body, env) {
   const id = 'tt-' + n.negotiationID;
   let added = false;
   await edit(env, 'data/leads.json', { version: 1, leads: [] }, d => {
-    if (d.leads.some(l => l.id === id || l.ttId === n.negotiationID)) return false;
+    const existing = d.leads.find(l => l.id === id || l.ttId === n.negotiationID);
+    if (existing) {
+      // A message can arrive before the lead itself; fill in whatever the stub is missing.
+      const fill = { phone: cust.phone || '', zip, city: loc.city || '', sqft, beds, baths, pets: /no pets/i.test(all) ? 'No' : /pets in home|dog|cat/i.test(all) ? 'Yes' : '',
+        leadCost: leadPrice, address: [loc.address1, loc.address2].filter(Boolean).join(', '), notes: [reqd.category?.name, reqd.description, qa].filter(Boolean).join('\n').slice(0, 1500) };
+      let changed = false;
+      for (const [k, v] of Object.entries(fill)) if ((existing[k] === '' || existing[k] == null) && v !== '' && v != null) { existing[k] = v; changed = true; }
+      if (existing.service === 'onetime' && service !== 'onetime') { existing.service = service; changed = true; }
+      if (existing.quote == null) { const q = priceFor(cfg, existing.service, existing.sqft); if (q) { existing.quote = q; changed = true; } }
+      return changed ? undefined : false;
+    }
     d.leads.unshift({
       id, ttId: n.negotiationID, name, phone: cust.phone || '', source: 'Thumbtack direct', zip, city: loc.city || '',
-      service, sqft, beds, baths, pets: /pet|dog|cat/i.test(all) ? 'Yes' : '',
-      quote: priceFor(cfg, service, sqft), stage: 'New', createdAt: azIso(), lastOutAt: null, followStep: 0,
+      service, sqft, beds, baths, pets: /no pets/i.test(all) ? 'No' : /pets in home|dog|cat/i.test(all) ? 'Yes' : '',
+      quote: priceFor(cfg, service, sqft) ?? money(n.estimate?.total), stage: 'New', createdAt: azIso(), lastOutAt: null, followStep: 0,
       nextAction: '', nextDue: null, jobDate: null, cleaner: '', cleanerPay: null,
       leadCost: leadPrice,
       paid: false, reviewAsked: false, lostReason: '', didRight: '', doDifferent: '', address: [loc.address1, loc.address2].filter(Boolean).join(', '),
@@ -214,7 +224,7 @@ async function handleManual(b, env) {
     d.leads.unshift({
       id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Date.now().toString(36), name, phone: b.phone || '', source: b.source || 'Website',
       zip: String(b.zip || ''), city: b.city || '', service, sqft, beds: b.beds ?? null, baths: b.baths ?? null, pets: '',
-      quote: priceFor(cfg, service, sqft), stage: 'New', createdAt: azIso(), lastOutAt: null, followStep: 0,
+      quote: priceFor(cfg, service, sqft) ?? money(n.estimate?.total), stage: 'New', createdAt: azIso(), lastOutAt: null, followStep: 0,
       nextAction: '', nextDue: null, jobDate: null, cleaner: '', cleanerPay: null, leadCost: null,
       paid: false, reviewAsked: false, lostReason: '', didRight: '', doDifferent: '', address: '',
       notes: String(b.notes || b.message || '').slice(0, 1500), history: [{ t: azIso(), by: 'Relay', text: `New lead from ${b.source || 'Website'}` }]
