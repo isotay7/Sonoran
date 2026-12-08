@@ -167,7 +167,8 @@ async function handleThumbtack(body, env) {
   const service = guessService(all);
   const { data: cfg } = await readJSON(env, 'data/config.json', null);
   const name = [cust.firstName, cust.lastName].filter(Boolean).join(' ') || cust.displayName || 'Thumbtack lead';
-  const leadPrice = n.leadPrice?.amount ?? n.leadPrice ?? null;
+  const money = v => { if (v == null) return null; const x = Number(String(v.amount ?? v).replace(/[^0-9.]/g, '')); return isNaN(x) ? null : x; };
+  const leadPrice = money(n.leadPrice);
   const zip = String(loc.zipCode || loc.zip || '');
   const id = 'tt-' + n.negotiationID;
   let added = false;
@@ -178,8 +179,8 @@ async function handleThumbtack(body, env) {
       service, sqft, beds, baths, pets: /pet|dog|cat/i.test(all) ? 'Yes' : '',
       quote: priceFor(cfg, service, sqft), stage: 'New', createdAt: azIso(), lastOutAt: null, followStep: 0,
       nextAction: '', nextDue: null, jobDate: null, cleaner: '', cleanerPay: null,
-      leadCost: typeof leadPrice === 'number' ? (leadPrice > 500 ? leadPrice / 100 : leadPrice) : null,
-      paid: false, reviewAsked: false, lostReason: '', didRight: '', doDifferent: '', address: '',
+      leadCost: leadPrice,
+      paid: false, reviewAsked: false, lostReason: '', didRight: '', doDifferent: '', address: [loc.address1, loc.address2].filter(Boolean).join(', '),
       notes: [reqd.category?.name, reqd.description, qa].filter(Boolean).join('\n').slice(0, 1500),
       history: [{ t: azIso(), by: 'Relay', text: 'New lead from Thumbtack' }]
     });
