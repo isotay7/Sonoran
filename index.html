@@ -70,6 +70,34 @@ button{cursor:pointer}
 .sect h3{margin:0;font:700 19px/1.2 var(--display);letter-spacing:-.015em}
 .sect .n{font:700 13px/1 var(--body);color:var(--muted)}
 .list{display:flex;flex-direction:column;gap:10px}
+.money-hero{margin-top:18px;background:var(--night);color:#fff;border-radius:var(--r-lg);padding:18px 18px 16px;position:relative;overflow:hidden;box-shadow:var(--lift)}
+.money-hero::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--green)}
+.money-hero.neg::before{background:var(--red)}
+.mh-k{font:600 14px/1 var(--body);opacity:.8}
+.mh-v{font:800 clamp(40px,12vw,56px)/1 var(--display);letter-spacing:-.035em;margin-top:8px;font-variant-numeric:tabular-nums}
+.money-hero.neg .mh-v{color:#FFB4A9}
+.mh-s{font-size:14px;opacity:.85;margin-top:8px}
+.owe{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:var(--r-md);box-shadow:var(--lift);padding:12px 12px 12px 16px;min-height:60px}
+.owe .who{font:700 17px/1 var(--display);width:44px}
+.owe .amt{flex:1;font:800 22px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--copper)}
+.owe.zero .amt{color:var(--muted);font-size:16px;font-weight:600}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--stone);border-radius:12px;padding:4px;gap:4px}
+.seg button{border:0;background:transparent;border-radius:9px;padding:11px 8px;font:600 14px/1.1 var(--body);color:var(--ink);cursor:pointer}
+.seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(19,37,74,.18)}
+.ledger{background:var(--card);border-radius:var(--r-lg);box-shadow:var(--lift);overflow:hidden}
+.le{display:flex;align-items:center;gap:10px;padding:12px 6px 12px 14px;border-bottom:1px solid var(--line)}
+.le:last-child{border-bottom:0}
+.le-m{flex:1;min-width:0}
+.le-t{font-weight:700;font-size:15px}
+.le-s{font-size:13px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.le-a{font:700 16px/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.le.payback .le-a{color:var(--green)}
+.le-x{border:0;background:transparent;color:var(--muted);width:40px;height:40px;border-radius:10px;display:grid;place-items:center;cursor:pointer;font:600 12px/1 var(--body);flex:none}
+.le-x svg{width:16px;height:16px}
+.owe .btn svg,#finadd svg,#finform .btn svg{width:17px;height:17px;flex:none}
+.owe .btn,#finadd{white-space:nowrap}
+.le-x.armed{background:var(--red-soft);color:var(--red);width:auto;padding:0 10px}
+.pend{font:600 11px/1 var(--body);background:var(--sun-soft);color:#8A5A00;padding:3px 6px;border-radius:6px;vertical-align:2px}
 
 /* lead rows */
 .item{display:flex;align-items:stretch;gap:0;width:100%;text-align:left;padding:0;border:0;border-radius:var(--r-md);background:var(--card);box-shadow:var(--lift);overflow:hidden;transition:transform .08s ease, box-shadow .08s ease}
@@ -239,7 +267,7 @@ const LS = {
 
 const S = {
   cfg:null, leads:[], sha:{}, me:LS.get('me')||'', token:LS.get('token')||'', repo:LS.get('repo')||'isotay7/sonoran-data',
-  daily:{days:{}}, tab:'today', filter:'Active', source:'All', q:'', open:null, adding:false, dirty:new Set(), sync:'ok', syncMsg:'',
+  daily:{days:{}}, fin:null, finForm:false, tab:'today', filter:'Active', source:'All', q:'', open:null, adding:false, dirty:new Set(), sync:'ok', syncMsg:'',
   local: new URLSearchParams(location.search).get('local')
 };
 
@@ -380,6 +408,8 @@ async function load(){
   S.leads = l.data.leads || []; S.sha.leads = l.sha;
   try { const d = await readJSON('data/daily.json'); S.daily = d.data; S.sha.daily = d.sha; }
   catch(e){ S.daily = {days:{}}; S.sha.daily = undefined; }
+  try { const f = await readJSON('data/finance.json'); S.fin = f.data; S.sha.fin = f.sha; }
+  catch(e){ S.fin = {version:1, owners:['Tay','JE','RJ','JC'], stripe:{gross:0,fees:0,status:''}, entries:[]}; S.sha.fin = undefined; }
   setSync('ok', S.local ? 'Local test mode' : 'Synced');
 }
 let saving = null, saveAgain = false;
@@ -436,6 +466,21 @@ async function saveDaily(msg){
     else setSync('err', e.message);
   }
 }
+async function saveFin(msg, mine){
+  setSync('busy','Saving…');
+  for (let i=0;i<3;i++){
+    try { const r = await writeJSON('data/finance.json', S.fin, S.sha.fin, `${S.me||'Owner'}: ${msg}`); S.sha.fin = r.sha; setSync('ok','Saved'); render(); return; }
+    catch(e){
+      if (!e.conflict) { setSync('err', e.message); return; }
+      const f = await readJSON('data/finance.json'); const del = new Set(mine?.deleted||[]);
+      const ids = new Set(f.data.entries.map(x=>x.id));
+      f.data.entries = f.data.entries.filter(x => !del.has(x.id)).concat(S.fin.entries.filter(x => !ids.has(x.id) && !del.has(x.id)));
+      S.fin = f.data; S.sha.fin = f.sha;
+    }
+  }
+  setSync('err','Could not save. Refresh and try again.');
+}
+
 function oneHTML(){
   const t = S.daily.days[todayKey()];
   const st = streak();
@@ -476,7 +521,7 @@ const ICON = {
 };
 
 /* ---------- render ---------- */
-const TITLES = {leads:'Leads', nums:'Numbers', prices:'Prices', replies:'Replies'};
+const TITLES = {leads:'Leads', nums:'Money', prices:'Prices', replies:'Replies'};
 function render(){
   const app = $('#app');
   if (!S.cfg) { app.innerHTML = setupHTML(); bindSetup(); return; }
@@ -495,9 +540,9 @@ function render(){
       S.tab==='nums' ? numsHTML() :
       S.tab==='prices' ? pricesHTML() : repliesHTML()
     }</main>
-    <button class="fab" id="fab">${ICON.plus}Lead</button>
+    ${S.tab==='nums' ? '' : `<button class="fab" id="fab">${ICON.plus}Lead</button>`}
     <nav class="tabs"><div class="wrap">
-      ${[['today','Today'],['leads','Leads'],['nums','Numbers'],['prices','Prices'],['replies','Replies']].map(([k,l]) =>
+      ${[['today','Today'],['leads','Leads'],['nums','Money'],['prices','Prices'],['replies','Replies']].map(([k,l]) =>
         `<button data-tab="${k}" class="${S.tab===k?'on':''}">${ICON[k]}${l}</button>`).join('')}
     </div></nav>
     ${S.open ? sheetHTML(S.leads.find(l => l.id===S.open)) : ''}
@@ -626,8 +671,39 @@ function metrics(){
   return {collected, paidCount, booked, open, openValue, won, lost, winRate: (won+lost) ? won/(won+lost) : null, leadSpend, cleanerPaid, fees, keep, tax: Math.max(0, keep*S.cfg.taxReserve)};
 }
 const r2 = n => Math.round(n*100)/100;
+const FIN_CATS = ['Lead fees','Cleaner pay','Supplies','Gas / miles','State fees','Equipment','Marketing','Other'];
+const PAYERS = ['Business','Tay','JE','RJ','JC'];
+function fin(){
+  const F = S.fin || {entries:[], stripe:{gross:0, fees:0}, owners:['Tay','JE','RJ','JC']};
+  const owners = F.owners || ['Tay','JE','RJ','JC'];
+  const paidLeads = S.leads.filter(l => l.paid);
+  const revenue = paidLeads.reduce((a,l) => a + (Number(l.quote)||0), 0);
+  const costs = F.entries.filter(e => e.type==='cost');
+  const byCat = {}; costs.forEach(e => byCat[e.cat] = (byCat[e.cat]||0) + Number(e.amount));
+  const costTotal = costs.reduce((a,e) => a + Number(e.amount), 0);
+  const stripeFees = Number(F.stripe?.fees)||0;
+  const profit = revenue - costTotal - stripeFees;
+  const owed = {}; owners.forEach(o => owed[o] = 0);
+  costs.forEach(e => { if (e.paidBy && e.paidBy!=='Business') owed[e.paidBy] = (owed[e.paidBy]||0) + Number(e.amount); });
+  F.entries.filter(e => e.type==='payback').forEach(e => owed[e.to] = (owed[e.to]||0) - Number(e.amount));
+  const owedTotal = Object.values(owed).reduce((a,v) => a + Math.max(0,v), 0);
+  const stripeNet = (Number(F.stripe?.gross)||0) - stripeFees;
+  // money that came in outside Stripe, minus what the business itself paid out
+  const outside = revenue - (Number(F.stripe?.gross)||0);
+  const bizPaid = F.entries.filter(e => e.paidBy==='Business').reduce((a,e) => a + Number(e.amount), 0);
+  const cashOnHand = outside - bizPaid;
+  const lead = costs.filter(e => e.cat==='Lead fees');
+  const leadTotal = lead.reduce((a,e) => a + Number(e.amount), 0);
+  const weekAgo = toAzIso(new Date(Date.now() - 7*864e5)).slice(0,10);
+  const lead7 = lead.filter(e => e.date >= weekAgo).reduce((a,e) => a + Number(e.amount), 0);
+  const ttJobs = paidLeads.filter(l => /thumbtack/i.test(l.source||'')).length;
+  return {F, owners, revenue, paidCount: paidLeads.length, byCat, costTotal, stripeFees, profit, owed, owedTotal, stripeNet, cashOnHand, leadTotal, lead7, ttJobs,
+    tax: Math.max(0, profit*S.cfg.taxReserve), share: profit/owners.length};
+}
+const sm = n => (n<0?'−':'') + money(r2(Math.abs(n)));
 function numsHTML(){
-  const m = metrics();
+  const f = fin();
+  const afterPayout = f.stripeNet + f.cashOnHand - f.owedTotal;
   const by = {};
   S.leads.forEach(l => {
     const s = l.source || 'Other'; by[s] = by[s] || {leads:0, won:0, lost:0, rev:0};
@@ -636,23 +712,57 @@ function numsHTML(){
   });
   const reasons = {};
   S.leads.filter(l => l.stage==='Lost').forEach(l => { const r = l.lostReason || 'Not set'; reasons[r] = (reasons[r]||0)+1; });
+  const ents = [...f.F.entries].sort((a,b) => (b.date||'').localeCompare(a.date||'') || b.id.localeCompare(a.id));
+  const shown = S.finAll ? ents : ents.slice(0,12);
   return `
-    <div class="stats">
-      <div class="stat"><div class="k">Collected</div><div class="v">${money(m.collected)}</div></div>
-      <div class="stat"><div class="k">Booked, not paid</div><div class="v">${money(m.booked)}</div></div>
-      <div class="stat"><div class="k">Lead fees logged</div><div class="v">${money(r2(m.leadSpend))}</div></div>
-      <div class="stat"><div class="k">Win rate</div><div class="v">${m.winRate==null?'—':Math.round(m.winRate*100)+'%'}</div></div>
+    <div class="money-hero ${f.profit<0?'neg':''}">
+      <div class="mh-k">Profit so far</div>
+      <div class="mh-v">${sm(f.profit)}</div>
+      <div class="mh-s">${money(f.revenue)} in from ${f.paidCount} paid jobs, ${money(r2(f.costTotal + f.stripeFees))} out</div>
     </div>
+    <div class="stats">
+      <div class="stat"><div class="k">Waiting in Stripe</div><div class="v">${money(r2(f.stripeNet))}</div></div>
+      <div class="stat"><div class="k">Owed to owners</div><div class="v">${money(r2(f.owedTotal))}</div></div>
+      <div class="stat"><div class="k">Thumbtack spend</div><div class="v">${money(r2(f.leadTotal))}</div></div>
+      <div class="stat"><div class="k">Lead cost per paid job</div><div class="v">${f.ttJobs ? money(r2(f.leadTotal/f.ttJobs)) : '—'}</div></div>
+    </div>
+
+    ${sect('Owed back')}
+    <div class="list">${f.owners.map(o => { const v = r2(f.owed[o]||0); return `<div class="owe ${v>0?'':'zero'}">
+      <div class="who">${esc(o)}</div><div class="amt">${v>0?money(v):v<0?'Overpaid '+money(-v):'Even'}</div>
+      ${v>0?`<button class="btn sm cop" data-payback="${esc(o)}" data-amt="${v}">${ICON.check}Paid back</button>`:''}
+    </div>`; }).join('')}</div>
+
+    ${sect('When the bank account opens')}
+    <div class="panel tablewrap"><table class="pc">
+      <tr><td>Stripe payout (after fees)</td><td>${money(r2(f.stripeNet))}</td></tr>
+      <tr><td>Job cash not yet in a bank</td><td>${sm(f.cashOnHand)}</td></tr>
+      <tr><td>Pay owners back</td><td>−${money(r2(f.owedTotal))}</td></tr>
+      <tr><td class="strong">${afterPayout<0?'Short by':'Left in the business'}</td><td class="strong" style="color:${afterPayout<0?'var(--red)':'var(--green)'}">${money(r2(Math.abs(afterPayout)))}</td></tr>
+    </table>
+    <p class="note" style="margin:10px 2px 0">${esc(f.F.stripe?.status||'')}${f.cashOnHand>0?` Someone is holding ${money(r2(f.cashOnHand))} of job money from Zelle or cash. Deposit it once the account is open.`:''}</p></div>
+
     ${sect('Where the money went')}
     <div class="panel tablewrap"><table class="pc">
-      <tr><td>Collected</td><td>${money(m.collected)}</td></tr>
-      <tr><td>Cleaner pay</td><td>−${money(r2(m.cleanerPaid))}</td></tr>
-      <tr><td>Card fees (est.)</td><td>−${money(r2(m.fees))}</td></tr>
-      <tr><td>Lead fees logged</td><td>−${money(r2(m.leadSpend))}</td></tr>
-      <tr><td class="strong">Sonoran keeps</td><td class="strong">${money(r2(m.keep))}</td></tr>
-      <tr><td>Set aside for taxes (${Math.round(S.cfg.taxReserve*100)}%)</td><td>${money(r2(m.tax))}</td></tr>
+      <tr><td>Brought in</td><td>${money(f.revenue)}</td></tr>
+      ${Object.entries(f.byCat).sort((a,b)=>b[1]-a[1]).map(([c,v]) => `<tr><td>${esc(c)}</td><td>−${money(r2(v))}</td></tr>`).join('')}
+      <tr><td>Stripe fees</td><td>−${money(r2(f.stripeFees))}</td></tr>
+      <tr><td class="strong">Profit</td><td class="strong">${sm(f.profit)}</td></tr>
+      <tr><td>Tax set-aside (${Math.round(S.cfg.taxReserve*100)}%)</td><td>${money(r2(f.tax))}</td></tr>
+      <tr><td>Each owner's 25%</td><td>${sm(f.share)}</td></tr>
     </table></div>
-    <p class="note">Lead fees only count what's typed into each lead, so add Thumbtack fees as they come in.</p>
+    <p class="note">Thumbtack spend in the last 7 days: <b>${money(r2(f.lead7))}</b>.</p>
+
+    <div class="sect"><h3>Every dollar</h3><span class="n">${ents.length}</span><button class="btn sm pri" id="finadd" style="margin-left:auto">${ICON.plus}Add</button></div>
+    ${S.finForm ? finFormHTML() : ''}
+    <div class="ledger">${shown.map(e => `<div class="le ${e.type}">
+      <div class="le-m"><div class="le-t">${esc(e.type==='payback' ? 'Paid back ' + e.to : e.cat)}${e.pending?' <span class="pend">pending</span>':''}</div>
+      <div class="le-s">${esc(fmtDay(e.date))} · ${esc(e.note||'')}${e.type==='cost'?` · paid by ${esc(e.paidBy)}`:''}</div></div>
+      <div class="le-a">${e.type==='payback'?'':'−'}${money(Number(e.amount))}</div>
+      <button class="le-x" data-findel="${esc(e.id)}" aria-label="Delete entry">${ICON.x}</button>
+    </div>`).join('')}</div>
+    ${ents.length>12 ? `<button class="btn wide" id="finall" style="margin-top:10px">${S.finAll?'Show fewer':'Show all '+ents.length}</button>` : ''}
+
     ${sect('Which sources win')}
     <div class="panel tablewrap"><table class="pc">
       <tr><th>Source</th><th>Leads</th><th>Won</th><th>Lost</th><th>Win %</th><th>Paid</th></tr>
@@ -660,9 +770,46 @@ function numsHTML(){
     </table></div>
     ${sect('Why we lost')}
     <div class="panel tablewrap"><table class="pc">
-      ${Object.keys(reasons).length ? Object.entries(reasons).sort((a,b)=>b[1]-a[1]).map(([r,n]) => `<tr><td>${esc(r)}</td><td>${n}</td></tr>`).join('') : '<tr><td>No lost leads yet. When one goes, mark it Lost and pick the reason.</td><td></td></tr>'}
+      ${Object.keys(reasons).length ? Object.entries(reasons).sort((a,b)=>b[1]-a[1]).map(([r,n]) => `<tr><td>${esc(r)}</td><td>${n}</td></tr>`).join('') : '<tr><td>No lost leads yet.</td><td></td></tr>'}
     </table></div>
     <div style="height:28px"></div>`;
+}
+const fmtDay = d => d ? new Date(d+'T12:00:00'+AZ_OFFSET).toLocaleDateString('en-US',{timeZone:TZ, month:'short', day:'numeric'}) : '';
+function finFormHTML(){
+  const p = S.finForm || {};
+  return `<form id="finform" class="panel" style="margin-bottom:12px">
+    <div class="seg">${[['cost','Money out'],['payback','Paid an owner back']].map(([k,l]) => `<button type="button" data-ftype="${k}" class="${(p.type||'cost')===k?'on':''}">${l}</button>`).join('')}</div>
+    <div class="grid" style="margin-top:12px">
+      <label class="f">Amount<input name="amount" type="number" step="0.01" inputmode="decimal" required value="${esc(p.amount||'')}" placeholder="0.00"></label>
+      <label class="f">Date<input name="date" type="date" required value="${esc(p.date||todayKey())}"></label>
+      ${(p.type||'cost')==='cost' ? `
+      <label class="f">What for<select name="cat">${FIN_CATS.map(c => `<option>${c}</option>`).join('')}</select></label>
+      <label class="f">Who paid<select name="paidBy">${PAYERS.map(c => `<option ${c===(S.me||'')?'selected':''}>${c}</option>`).join('')}</select></label>`
+      : `<label class="f">Paid back to<select name="to">${(S.fin.owners||PAYERS.slice(1)).map(c => `<option ${c===p.to?'selected':''}>${c}</option>`).join('')}</select></label>`}
+      <label class="f full">Note<input name="note" value="${esc(p.note||'')}" placeholder="Thumbtack lead, gas to Surprise, Zelle from job money…"></label>
+    </div>
+    <div class="btns" style="margin-top:12px"><button class="btn cop wide" type="submit">${ICON.check}Save</button><button class="btn" type="button" id="fincancel">Cancel</button></div>
+  </form>`;
+}
+function bindFin(){
+  const a = $('#finadd'); if (a) a.onclick = () => { S.finForm = S.finForm ? false : {type:'cost'}; render(); };
+  const al = $('#finall'); if (al) al.onclick = () => { S.finAll = !S.finAll; render(); };
+  const c = $('#fincancel'); if (c) c.onclick = () => { S.finForm = false; render(); };
+  document.querySelectorAll('[data-ftype]').forEach(b => b.onclick = () => { S.finForm = {...S.finForm, type: b.dataset.ftype}; render(); });
+  document.querySelectorAll('[data-payback]').forEach(b => b.onclick = () => { S.finForm = {type:'payback', to: b.dataset.payback, amount: b.dataset.amt, note:'Paid back'}; render(); $('#finform')?.scrollIntoView({block:'center'}); });
+  document.querySelectorAll('[data-findel]').forEach(b => b.onclick = () => {
+    if (b.dataset.armed) { const id = b.dataset.findel; S.fin.entries = S.fin.entries.filter(e => e.id !== id); render(); saveFin('Deleted a money entry', {deleted:[id]}); }
+    else { b.dataset.armed = '1'; b.classList.add('armed'); b.innerHTML = 'Delete?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.classList.remove('armed'); b.innerHTML = ICON.x; } }, 3000); }
+  });
+  const f = $('#finform'); if (f) f.onsubmit = e => {
+    e.preventDefault(); const d = Object.fromEntries(new FormData(f)); const type = S.finForm.type || 'cost';
+    const amt = r2(Number(d.amount)); if (!(amt > 0)) return;
+    const entry = {id: 'f' + Date.now().toString(36), date: d.date, type, amount: amt, note: d.note.trim(), by: S.me || 'Owner'};
+    if (type==='cost') Object.assign(entry, {cat: d.cat, paidBy: d.paidBy}); else Object.assign(entry, {cat:'Payback', paidBy:'Business', to: d.to});
+    S.fin.entries.push(entry); S.finForm = false; render();
+    saveFin(type==='cost' ? `Logged ${money(amt)} ${entry.cat}` : `Paid ${entry.to} back ${money(amt)}`);
+    toast('Saved');
+  };
 }
 
 function pricesHTML(){
@@ -825,7 +972,8 @@ function bind(){
   document.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { S.filter = b.dataset.filter; render(); });
   document.querySelectorAll('[data-source]').forEach(b => b.onclick = () => { S.source = b.dataset.source; render(); });
   document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(b.dataset.copy));
-  $('#fab').onclick = () => { S.adding = true; render(); $('#addform [name=name]')?.focus(); };
+  bindFin();
+  if ($('#fab')) $('#fab').onclick = () => { S.adding = true; render(); $('#addform [name=name]')?.focus(); };
   const q = $('#q'); if (q) q.oninput = () => { S.q = q.value; const pos = q.selectionStart; render(); const nq = $('#q'); nq.focus(); nq.setSelectionRange(pos,pos); };
   const ps = $('#pc-svc'), pq = $('#pc-sqft'); if (ps) { ps.onchange = pcOut; pq.oninput = pcOut; pcOut(); }
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { S.open = null; render(); });
