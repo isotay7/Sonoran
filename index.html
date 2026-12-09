@@ -80,8 +80,9 @@ button{cursor:pointer}
 .owe{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:var(--r-md);box-shadow:var(--lift);padding:12px 12px 12px 16px;min-height:60px}
 .owe .who{font:700 17px/1 var(--display);width:44px}
 .owe .amt{flex:1;font:800 22px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--copper)}
+.putin{display:block;font:600 12.5px/1.2 var(--body);color:var(--muted);margin-top:4px}
 .owe.zero .amt{color:var(--muted);font-size:16px;font-weight:600}
-.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--stone);border-radius:12px;padding:4px;gap:4px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--stone);border-radius:12px;padding:4px;gap:4px}
 .seg button{border:0;background:transparent;border-radius:9px;padding:11px 8px;font:600 14px/1.1 var(--body);color:var(--ink);cursor:pointer}
 .seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(19,37,74,.18)}
 .ledger{background:var(--card);border-radius:var(--r-lg);box-shadow:var(--lift);overflow:hidden}
@@ -91,7 +92,7 @@ button{cursor:pointer}
 .le-t{font-weight:700;font-size:15px}
 .le-s{font-size:13px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .le-a{font:700 16px/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
-.le.payback .le-a{color:var(--green)}
+.le.payback .le-a,.le.contribution .le-a{color:var(--green)}
 .le-x{border:0;background:transparent;color:var(--muted);width:40px;height:40px;border-radius:10px;display:grid;place-items:center;cursor:pointer;font:600 12px/1 var(--body);flex:none}
 .le-x svg{width:16px;height:16px}
 .owe .btn svg,#finadd svg,#finform .btn svg{width:17px;height:17px;flex:none}
@@ -686,6 +687,7 @@ function fin(){
   const owed = {}; owners.forEach(o => owed[o] = 0);
   costs.forEach(e => { if (e.paidBy && e.paidBy!=='Business') owed[e.paidBy] = (owed[e.paidBy]||0) + Number(e.amount); });
   F.entries.filter(e => e.type==='payback').forEach(e => { owed[e.to] = (owed[e.to]||0) - Number(e.amount); if (e.paidBy && e.paidBy!=='Business') owed[e.paidBy] = (owed[e.paidBy]||0) + Number(e.amount); });
+  const putIn = {}; F.entries.filter(e => e.type==='contribution').forEach(e => { putIn[e.paidBy] = (putIn[e.paidBy]||0) + Number(e.amount); if (e.to) owed[e.to] = (owed[e.to]||0) - Number(e.amount); });
   const owedTotal = Object.values(owed).reduce((a,v) => a + Math.max(0,v), 0);
   const stripeNet = (Number(F.stripe?.gross)||0) - stripeFees;
   // money that came in outside Stripe, minus what the business itself paid out
@@ -697,7 +699,7 @@ function fin(){
   const weekAgo = toAzIso(new Date(Date.now() - 7*864e5)).slice(0,10);
   const lead7 = lead.filter(e => e.date >= weekAgo).reduce((a,e) => a + Number(e.amount), 0);
   const ttJobs = paidLeads.filter(l => /thumbtack/i.test(l.source||'')).length;
-  return {F, owners, revenue, paidCount: paidLeads.length, byCat, costTotal, stripeFees, profit, owed, owedTotal, stripeNet, cashOnHand, leadTotal, lead7, ttJobs,
+  return {F, owners, putIn, revenue, paidCount: paidLeads.length, byCat, costTotal, stripeFees, profit, owed, owedTotal, stripeNet, cashOnHand, leadTotal, lead7, ttJobs,
     tax: Math.max(0, profit*S.cfg.taxReserve), share: profit/owners.length};
 }
 const sm = n => (n<0?'−':'') + money(r2(Math.abs(n)));
@@ -729,7 +731,7 @@ function numsHTML(){
 
     ${sect('Owed back')}
     <div class="list">${f.owners.map(o => { const v = r2(f.owed[o]||0); return `<div class="owe ${v>0?'':'zero'}">
-      <div class="who">${esc(o)}</div><div class="amt">${v>0?money(v):v<0?'Overpaid '+money(-v):'Even'}</div>
+      <div class="who">${esc(o)}</div><div class="amt">${v>0?money(v):v<0?'Overpaid '+money(-v):'Even'}${f.putIn[o]?`<span class="putin">Put in ${money(r2(f.putIn[o]))}</span>`:''}</div>
       ${v>0?`<button class="btn sm cop" data-payback="${esc(o)}" data-amt="${v}">${ICON.check}Paid back</button>`:''}
     </div>`; }).join('')}</div>
 
@@ -756,9 +758,9 @@ function numsHTML(){
     <div class="sect"><h3>Every dollar</h3><span class="n">${ents.length}</span><button class="btn sm pri" id="finadd" style="margin-left:auto">${ICON.plus}Add</button></div>
     ${S.finForm ? finFormHTML() : ''}
     <div class="ledger">${shown.map(e => `<div class="le ${e.type}">
-      <div class="le-m"><div class="le-t">${esc(e.type==='payback' ? (e.paidBy && e.paidBy!=='Business' ? e.paidBy + ' paid ' + e.to + ' back' : 'Paid back ' + e.to) : e.cat)}${e.pending?' <span class="pend">pending</span>':''}</div>
+      <div class="le-m"><div class="le-t">${esc(e.type==='contribution' ? `${e.paidBy} put in` + (e.to ? ` (to ${e.to})` : '') : e.type==='payback' ? (e.paidBy && e.paidBy!=='Business' ? e.paidBy + ' paid ' + e.to + ' back' : 'Paid back ' + e.to) : e.cat)}${e.pending?' <span class="pend">pending</span>':''}</div>
       <div class="le-s">${esc(fmtDay(e.date))} · ${esc(e.note||'')}${e.type==='cost'?` · paid by ${esc(e.paidBy)}`:''}</div></div>
-      <div class="le-a">${e.type==='payback'?'':'−'}${money(Number(e.amount))}</div>
+      <div class="le-a">${e.type==='cost'?'−':''}${money(Number(e.amount))}</div>
       <button class="le-x" data-findel="${esc(e.id)}" aria-label="Delete entry">${ICON.x}</button>
     </div>`).join('')}</div>
     ${ents.length>12 ? `<button class="btn wide" id="finall" style="margin-top:10px">${S.finAll?'Show fewer':'Show all '+ents.length}</button>` : ''}
@@ -778,13 +780,15 @@ const fmtDay = d => d ? new Date(d+'T12:00:00'+AZ_OFFSET).toLocaleDateString('en
 function finFormHTML(){
   const p = S.finForm || {};
   return `<form id="finform" class="panel" style="margin-bottom:12px">
-    <div class="seg">${[['cost','Money out'],['payback','Paid an owner back']].map(([k,l]) => `<button type="button" data-ftype="${k}" class="${(p.type||'cost')===k?'on':''}">${l}</button>`).join('')}</div>
+    <div class="seg">${[['cost','Money out'],['payback','Paid back'],['contribution','Owner put in']].map(([k,l]) => `<button type="button" data-ftype="${k}" class="${(p.type||'cost')===k?'on':''}">${l}</button>`).join('')}</div>
     <div class="grid" style="margin-top:12px">
       <label class="f">Amount<input name="amount" type="number" step="0.01" inputmode="decimal" required value="${esc(p.amount||'')}" placeholder="0.00"></label>
       <label class="f">Date<input name="date" type="date" required value="${esc(p.date||todayKey())}"></label>
       ${(p.type||'cost')==='cost' ? `
       <label class="f">What for<select name="cat">${FIN_CATS.map(c => `<option>${c}</option>`).join('')}</select></label>
       <label class="f">Who paid<select name="paidBy">${PAYERS.map(c => `<option ${c===(S.me||'')?'selected':''}>${c}</option>`).join('')}</select></label>`
+      : (p.type==='contribution') ? `<label class="f">Who put it in<select name="paidBy">${PAYERS.slice(1).map(c => `<option ${c===(S.me||'')?'selected':''}>${c}</option>`).join('')}</select></label>
+      <label class="f">Given to<select name="to"><option value="">The business</option>${(S.fin.owners||PAYERS.slice(1)).map(c => `<option>${c}</option>`).join('')}</select></label>`
       : `<label class="f">From<select name="paidBy">${PAYERS.map(c => `<option>${c}</option>`).join('')}</select></label>
       <label class="f">Paid back to<select name="to">${(S.fin.owners||PAYERS.slice(1)).map(c => `<option ${c===p.to?'selected':''}>${c}</option>`).join('')}</select></label>`}
       <label class="f full">Note<input name="note" value="${esc(p.note||'')}" placeholder="Thumbtack lead, gas to Surprise, Zelle from job money…"></label>
@@ -806,9 +810,10 @@ function bindFin(){
     e.preventDefault(); const d = Object.fromEntries(new FormData(f)); const type = S.finForm.type || 'cost';
     const amt = r2(Number(d.amount)); if (!(amt > 0)) return;
     const entry = {id: 'f' + Date.now().toString(36), date: d.date, type, amount: amt, note: d.note.trim(), by: S.me || 'Owner'};
-    if (type==='cost') Object.assign(entry, {cat: d.cat, paidBy: d.paidBy}); else Object.assign(entry, {cat:'Payback', paidBy: d.paidBy || 'Business', to: d.to});
+    if (type==='cost') Object.assign(entry, {cat: d.cat, paidBy: d.paidBy}); else if (type==='contribution') Object.assign(entry, {cat:'Owner money in', paidBy: d.paidBy, to: d.to || ''});
+    else Object.assign(entry, {cat:'Payback', paidBy: d.paidBy || 'Business', to: d.to});
     S.fin.entries.push(entry); S.finForm = false; render();
-    saveFin(type==='cost' ? `Logged ${money(amt)} ${entry.cat}` : `Paid ${entry.to} back ${money(amt)}`);
+    saveFin(type==='cost' ? `Logged ${money(amt)} ${entry.cat}` : type==='contribution' ? `${entry.paidBy} put in ${money(amt)}` : `Paid ${entry.to} back ${money(amt)}`);
     toast('Saved');
   };
 }
