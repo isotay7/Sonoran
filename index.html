@@ -685,7 +685,7 @@ function fin(){
   const profit = revenue - costTotal - stripeFees;
   const owed = {}; owners.forEach(o => owed[o] = 0);
   costs.forEach(e => { if (e.paidBy && e.paidBy!=='Business') owed[e.paidBy] = (owed[e.paidBy]||0) + Number(e.amount); });
-  F.entries.filter(e => e.type==='payback').forEach(e => owed[e.to] = (owed[e.to]||0) - Number(e.amount));
+  F.entries.filter(e => e.type==='payback').forEach(e => { owed[e.to] = (owed[e.to]||0) - Number(e.amount); if (e.paidBy && e.paidBy!=='Business') owed[e.paidBy] = (owed[e.paidBy]||0) + Number(e.amount); });
   const owedTotal = Object.values(owed).reduce((a,v) => a + Math.max(0,v), 0);
   const stripeNet = (Number(F.stripe?.gross)||0) - stripeFees;
   // money that came in outside Stripe, minus what the business itself paid out
@@ -756,7 +756,7 @@ function numsHTML(){
     <div class="sect"><h3>Every dollar</h3><span class="n">${ents.length}</span><button class="btn sm pri" id="finadd" style="margin-left:auto">${ICON.plus}Add</button></div>
     ${S.finForm ? finFormHTML() : ''}
     <div class="ledger">${shown.map(e => `<div class="le ${e.type}">
-      <div class="le-m"><div class="le-t">${esc(e.type==='payback' ? 'Paid back ' + e.to : e.cat)}${e.pending?' <span class="pend">pending</span>':''}</div>
+      <div class="le-m"><div class="le-t">${esc(e.type==='payback' ? (e.paidBy && e.paidBy!=='Business' ? e.paidBy + ' paid ' + e.to + ' back' : 'Paid back ' + e.to) : e.cat)}${e.pending?' <span class="pend">pending</span>':''}</div>
       <div class="le-s">${esc(fmtDay(e.date))} · ${esc(e.note||'')}${e.type==='cost'?` · paid by ${esc(e.paidBy)}`:''}</div></div>
       <div class="le-a">${e.type==='payback'?'':'−'}${money(Number(e.amount))}</div>
       <button class="le-x" data-findel="${esc(e.id)}" aria-label="Delete entry">${ICON.x}</button>
@@ -785,7 +785,8 @@ function finFormHTML(){
       ${(p.type||'cost')==='cost' ? `
       <label class="f">What for<select name="cat">${FIN_CATS.map(c => `<option>${c}</option>`).join('')}</select></label>
       <label class="f">Who paid<select name="paidBy">${PAYERS.map(c => `<option ${c===(S.me||'')?'selected':''}>${c}</option>`).join('')}</select></label>`
-      : `<label class="f">Paid back to<select name="to">${(S.fin.owners||PAYERS.slice(1)).map(c => `<option ${c===p.to?'selected':''}>${c}</option>`).join('')}</select></label>`}
+      : `<label class="f">From<select name="paidBy">${PAYERS.map(c => `<option>${c}</option>`).join('')}</select></label>
+      <label class="f">Paid back to<select name="to">${(S.fin.owners||PAYERS.slice(1)).map(c => `<option ${c===p.to?'selected':''}>${c}</option>`).join('')}</select></label>`}
       <label class="f full">Note<input name="note" value="${esc(p.note||'')}" placeholder="Thumbtack lead, gas to Surprise, Zelle from job money…"></label>
     </div>
     <div class="btns" style="margin-top:12px"><button class="btn cop wide" type="submit">${ICON.check}Save</button><button class="btn" type="button" id="fincancel">Cancel</button></div>
@@ -805,7 +806,7 @@ function bindFin(){
     e.preventDefault(); const d = Object.fromEntries(new FormData(f)); const type = S.finForm.type || 'cost';
     const amt = r2(Number(d.amount)); if (!(amt > 0)) return;
     const entry = {id: 'f' + Date.now().toString(36), date: d.date, type, amount: amt, note: d.note.trim(), by: S.me || 'Owner'};
-    if (type==='cost') Object.assign(entry, {cat: d.cat, paidBy: d.paidBy}); else Object.assign(entry, {cat:'Payback', paidBy:'Business', to: d.to});
+    if (type==='cost') Object.assign(entry, {cat: d.cat, paidBy: d.paidBy}); else Object.assign(entry, {cat:'Payback', paidBy: d.paidBy || 'Business', to: d.to});
     S.fin.entries.push(entry); S.finForm = false; render();
     saveFin(type==='cost' ? `Logged ${money(amt)} ${entry.cat}` : `Paid ${entry.to} back ${money(amt)}`);
     toast('Saved');
