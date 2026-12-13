@@ -24,6 +24,16 @@ export default {
         return new Response('Test lead sent. Open Sonoran and look for "Test Lead".', { status: 200 });
       } catch (e) { return new Response('Relay error: ' + e.message, { status: 500 }); }
     }
+    // Phone-friendly test of a Thumbtack lead + alert: /test-tt?key=HOOK_KEY
+    if (req.method === 'GET' && url.pathname === '/test-tt') {
+      if (!env.HOOK_KEY || url.searchParams.get('key') !== env.HOOK_KEY) return new Response('Wrong key', { status: 401 });
+      try {
+        await handleThumbtack({ event: { eventType: 'NegotiationCreatedV4' }, data: { negotiationID: 'test-' + Date.now(), customer: { firstName: 'Test', lastName: 'Lead', phone: '' },
+          request: { category: { name: 'House Cleaning' }, description: 'Test lead from the relay. Reject it in Sonoran.', location: { city: 'Buckeye', zipCode: '85326' },
+            details: [{ question: 'Number of bedrooms', answer: '2 bedrooms' }, { question: 'Number of bathrooms', answer: '2 bathrooms' }, { question: 'Frequency', answer: 'Once a month' }] }, leadPrice: '$0.00' } }, env);
+        return new Response('Test Thumbtack lead sent. Check your phone alert and Sonoran for "Test Lead".', { status: 200 });
+      } catch (e) { return new Response('Relay error: ' + e.message, { status: 500 }); }
+    }
     // Thumbtack may check the address with a quick request before saving. Always answer OK here.
     if (url.pathname === '/thumbtack' && req.method !== 'POST') return new Response('ok', { status: 200 });
     if (req.method !== 'POST') return new Response('Not found', { status: 404 });
@@ -48,8 +58,42 @@ export default {
     else if (url.pathname === '/lead') ctx.waitUntil(handleManual(body, env).catch(e => console.log('lead error', e.stack)));
     else return new Response('Not found', { status: 404 });
     return new Response('ok', { status: 200 });
-  }
+  },
+  // Every 30 minutes: phone alert for follow-ups that are due (Thumbtack replies still go out by hand)
+  async scheduled(event, env, ctx) { ctx.waitUntil(followUps(env).catch(e => console.log('followups error', e.stack))); }
 };
+
+/* ---------- Follow-up alerts ---------- */
+async function followUps(env) {
+  if (!env.PUSHOVER_APP || !env.PUSHOVER_USERS) return;
+  const hour = new Date(Date.now() + AZ).getUTCHours();
+  if (hour < 8 || hour >= 20) return; // no buzzing at night (Arizona time)
+  const { data: cfg } = await readJSON(env, 'data/config.json', null);
+  if (!cfg) return;
+  const now = Date.now(), alerts = [];
+  await edit(env, 'data/leads.json', { version: 1, leads: [] }, d => {
+    alerts.length = 0; // a retry after a save conflict starts fresh
+    for (const l of d.leads) {
+      if (alerts.length >= 5) break;
+      let due = null, label = '', replyId = null;
+      if (['Replied', 'Quoted', 'Follow-up'].includes(l.stage) && l.lastOutAt) {
+        const st = cfg.followUp?.steps?.[l.followStep || 0];
+        if (st) { due = new Date(l.lastOutAt).getTime() + st.after * 60000; label = st.label; replyId = st.reply; }
+      } else if (l.nextAction && l.nextDue && !['Lost', 'Rejected'].includes(l.stage)) {
+        due = new Date(l.nextDue).getTime(); label = l.nextAction;
+      }
+      if (!due || due > now || now - due > 3 * 864e5) continue; // not due yet, or too old to nag about
+      const key = `${label}@${due}`;
+      if (l.alerted === key) continue;
+      l.alerted = key;
+      const tpl = replyId && (cfg.replies || []).find(r => r.id === replyId);
+      const text = tpl ? tpl.text.replaceAll('{first}', String(l.name || '').split(' ')[0]).replaceAll('{price}', l.quote ? String(l.quote) : '[price]') : '';
+      alerts.push({ title: `Follow up: ${l.name}`, msg: `${label}${text ? '\n\nCopy and send:\n' + text : ''}` });
+    }
+    if (!alerts.length) return false;
+  }, 'Relay: follow-up alerts sent');
+  for (const a of alerts) await push(env, a.title, a.msg.slice(0, 1020));
+}
 
 /* ---------- GitHub storage ---------- */
 async function gh(env, path, opts = {}) {
@@ -157,6 +201,8 @@ async function handleThumbtack(body, env) {
   const msg = findObj(body, o => typeof o.text === 'string' && o.negotiationID && (o.from || o.messageID));
   if (msg && !/review/.test(kind)) {
     if (String(msg.from || '').toLowerCase() !== 'customer') return; // ignore our own messages
+    // A tapback (heart, thumbs up) on our message isn't a reply that needs an answer
+    const reaction = /^\s*(\u2764|\u{1F44D}|\u{1F602}|\u203C|\u2753|(Liked|Loved|Emphasized|Laughed at|Disliked|Questioned) ["\u201C])/u.test(msg.text);
     const id = 'tt-' + msg.negotiationID;
     let name = msg.customer?.displayName || 'Thumbtack customer';
     await edit(env, 'data/leads.json', { version: 1, leads: [] }, d => {
@@ -174,12 +220,12 @@ async function handleThumbtack(body, env) {
       lead.ttId = lead.ttId || msg.negotiationID;
       if (lead.stage === 'Lost') lead.stage = 'Follow-up';
       name = lead.name;
-      lead.followStep = 0; lead.lastOutAt = null;
-      lead.nextAction = 'They replied. Answer them'; lead.nextDue = azIso();
+      if (!reaction) { lead.followStep = 0; lead.lastOutAt = null;
+      lead.nextAction = 'They replied. Answer them'; lead.nextDue = azIso(); }
       lead.history = lead.history || [];
       lead.history.unshift({ t: azIso(), by: 'Thumbtack', text: `They wrote: ${msg.text.slice(0, 400)}` });
     }, `Relay: message from ${name}`);
-    await push(env, `${name} replied`, msg.text.slice(0, 200));
+    if (!reaction) await push(env, `${name} replied`, msg.text.slice(0, 200));
     return;
   }
 

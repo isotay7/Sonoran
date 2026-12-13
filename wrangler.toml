@@ -7,3 +7,7 @@ keep_vars = true
 [vars]
 REPO = "isotay7/sonoran-data"
 APP_URL = "https://isotay7.github.io/Sonoran/"
+
+# Follow-up alerts every 30 minutes
+[triggers]
+crons = ["*/30 * * * *"]
