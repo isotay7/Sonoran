@@ -94,10 +94,38 @@ function guessService(text) {
   if (/junk|haul|removal|dump/.test(t)) return 'junk';
   if (/commercial|office|business|retail/.test(t)) return 'commercial';
   if (/move[- ]?out|move[- ]?in|moving/.test(t)) return 'moveout';
-  if (/every (2|two) weeks|biweekly|bi-weekly|every other week|weekly|recurring/.test(t)) return 'biweekly';
+  if (/deep clean/.test(t)) return 'deep';
+  if (/once a month|monthly|every month|every 4 weeks/.test(t)) return 'monthly';
+  if (/every (2|two) weeks|biweekly|bi-weekly|every other week|every week|weekly|recurring/.test(t)) return 'biweekly';
+  if (/just once|one[- ]time|once/.test(t)) return 'onetime';
   if (/deep/.test(t)) return 'deep';
   return 'onetime';
 }
+// Shared pricing for first replies (kept identical in index.html and relay/worker.js)
+function quickPricing(cfg, lead){
+  const beds = Number(lead.beds) || null, baths = Number(lead.baths) || null, sqft = Number(lead.sqft) || null;
+  const svc = lead.service;
+  const home = sqft ? `${Number(sqft).toLocaleString('en-US')} sq ft home` : beds ? `${beds} bed${baths ? ', ' + String(baths).replace('.5', '½') + ' bath' : ''} home` : 'home';
+  const out = { home, price: null, alt: null, hours: null, check: '' };
+  if (svc === 'junk' || svc === 'commercial') { out.check = 'Junk/commercial: needs photos for a price'; return out; }
+  const rows = cfg.quickPrices || [];
+  const row = beds ? rows.find(r => r.beds === beds && (baths == null || baths <= r.baths)) : null;
+  const est = { 1: 900, 2: 1300, 3: 1900, 4: 2500 };
+  const size = sqft || (beds ? est[beds] : null);
+  const tier = size ? (cfg.tiers || []).find(t => size <= t.max) : null;
+  if (svc === 'deep' || svc === 'moveout') {
+    out.price = tier ? tier[svc] : null; out.hours = beds >= 4 ? '5 to 6' : beds === 3 ? '4 to 5' : '3 to 4';
+    out.check = out.price ? 'Deep/move-out: confirm size before sending' : 'Size unknown or too big: needs a walkthrough';
+    return out;
+  }
+  const p = sqft && tier ? { onetime: tier.onetime, biweekly: tier.biweekly, monthly: Math.round((tier.onetime + tier.biweekly) / 2 / 5) * 5, hours: sqft > 2200 ? '3 to 4' : '3' } : row;
+  if (!p) { out.check = beds ? 'Big home: needs a walkthrough' : 'Size unknown: ask beds/baths'; return out; }
+  const s = ['biweekly', 'monthly', 'onetime'].includes(svc) ? svc : 'onetime';
+  out.price = p[s]; out.alt = s === 'onetime' ? p.biweekly : p.onetime; out.hours = p.hours;
+  if (baths == null && !sqft) out.check = 'Bathrooms unknown: price assumes the smallest';
+  return out;
+}
+
 function priceFor(cfg, service, sqft) {
   if (!cfg || !sqft || ['junk', 'commercial'].includes(service)) return null;
   const t = (cfg.tiers || []).find(t => sqft <= t.max);
@@ -192,13 +220,13 @@ async function handleThumbtack(body, env) {
       let changed = false;
       for (const [k, v] of Object.entries(fill)) if ((existing[k] === '' || existing[k] == null) && v !== '' && v != null) { existing[k] = v; changed = true; }
       if (existing.service === 'onetime' && service !== 'onetime') { existing.service = service; changed = true; }
-      if (existing.quote == null) { const q = priceFor(cfg, existing.service, existing.sqft) ?? money(n.estimate?.total); if (q) { existing.quote = q; changed = true; } }
+      if (existing.quote == null) { const q = (cfg ? quickPricing(cfg, existing).price : null) ?? priceFor(cfg, existing.service, existing.sqft) ?? money(n.estimate?.total); if (q) { existing.quote = q; changed = true; } }
       return changed ? undefined : false;
     }
     d.leads.unshift({
       id, ttId: n.negotiationID, name, phone: cust.phone || '', source: 'Thumbtack direct', zip, city: loc.city || '',
       service, sqft, beds, baths, pets: /no pets/i.test(all) ? 'No' : /pets in home|dog|cat/i.test(all) ? 'Yes' : '',
-      quote: priceFor(cfg, service, sqft) ?? money(n.estimate?.total), stage: 'New', createdAt: azIso(), lastOutAt: null, followStep: 0,
+      quote: (cfg ? quickPricing(cfg, { service, sqft, beds, baths }).price : null) ?? priceFor(cfg, service, sqft) ?? money(n.estimate?.total), stage: 'New', createdAt: azIso(), lastOutAt: null, followStep: 0,
       nextAction: '', nextDue: null, jobDate: null, cleaner: '', cleanerPay: null,
       leadCost: leadPrice,
       paid: false, reviewAsked: false, lostReason: '', didRight: '', doDifferent: '', address: [loc.address1, loc.address2].filter(Boolean).join(', '),
@@ -208,8 +236,19 @@ async function handleThumbtack(body, env) {
     added = true;
   }, `Relay: new Thumbtack lead ${name}`);
   if (added) {
-    const target = cfg?.targetZips?.includes(zip) ? 'Target ZIP' : 'Outside target';
-    await push(env, `New lead: ${name}`, `${cfg?.services?.[service] || service} in ${loc.city || ''} ${zip} (${target}). Reply within 5 minutes.`);
+    const target = cfg?.targetZips?.includes(zip) ? '' : ' (outside target area)';
+    const lead = { name, service, sqft, beds, baths };
+    const q = cfg ? quickPricing(cfg, lead) : { check: 'No price card' };
+    const ids = { biweekly: 'first_recurring', monthly: 'first_monthly', onetime: 'first_onetime', deep: 'first_deep', moveout: 'first_moveout' };
+    const tpl = (cfg?.replies || []).find(r => r.id === ids[service]);
+    let reply = '';
+    if (tpl && q.price && (q.alt || ['deep', 'moveout'].includes(service))) {
+      reply = tpl.text.replaceAll('{first}', String(cust.firstName || name).split(' ')[0]).replaceAll('{home}', q.home)
+        .replaceAll('{price}', String(q.price)).replaceAll('{alt}', String(q.alt ?? '')).replaceAll('{hours}', q.hours || '3');
+    }
+    const head = `${cfg?.services?.[service] || service} · ${loc.city || ''} ${zip}${target}`;
+    const body = reply ? `${q.check ? 'CHECK: ' + q.check + '\n\n' : ''}Copy and send:\n${reply}` : `CHECK THIS ONE: ${q.check || 'no price'}`;
+    await push(env, `New lead: ${name}`, `${head}\n${body}`.slice(0, 1020));
   }
 }
 

@@ -326,20 +326,49 @@ function split(price){
 const inTarget = zip => !!zip && (S.cfg?.targetZips||[]).includes(String(zip).trim());
 
 /* ---------- replies ---------- */
+// Shared pricing for first replies (kept identical in index.html and relay/worker.js)
+function quickPricing(cfg, lead){
+  const beds = Number(lead.beds) || null, baths = Number(lead.baths) || null, sqft = Number(lead.sqft) || null;
+  const svc = lead.service;
+  const home = sqft ? `${Number(sqft).toLocaleString('en-US')} sq ft home` : beds ? `${beds} bed${baths ? ', ' + String(baths).replace('.5', '½') + ' bath' : ''} home` : 'home';
+  const out = { home, price: null, alt: null, hours: null, check: '' };
+  if (svc === 'junk' || svc === 'commercial') { out.check = 'Junk/commercial: needs photos for a price'; return out; }
+  const rows = cfg.quickPrices || [];
+  const row = beds ? rows.find(r => r.beds === beds && (baths == null || baths <= r.baths)) : null;
+  const est = { 1: 900, 2: 1300, 3: 1900, 4: 2500 };
+  const size = sqft || (beds ? est[beds] : null);
+  const tier = size ? (cfg.tiers || []).find(t => size <= t.max) : null;
+  if (svc === 'deep' || svc === 'moveout') {
+    out.price = tier ? tier[svc] : null; out.hours = beds >= 4 ? '5 to 6' : beds === 3 ? '4 to 5' : '3 to 4';
+    out.check = out.price ? 'Deep/move-out: confirm size before sending' : 'Size unknown or too big: needs a walkthrough';
+    return out;
+  }
+  const p = sqft && tier ? { onetime: tier.onetime, biweekly: tier.biweekly, monthly: Math.round((tier.onetime + tier.biweekly) / 2 / 5) * 5, hours: sqft > 2200 ? '3 to 4' : '3' } : row;
+  if (!p) { out.check = beds ? 'Big home: needs a walkthrough' : 'Size unknown: ask beds/baths'; return out; }
+  const s = ['biweekly', 'monthly', 'onetime'].includes(svc) ? svc : 'onetime';
+  out.price = p[s]; out.alt = s === 'onetime' ? p.biweekly : p.onetime; out.hours = p.hours;
+  if (baths == null && !sqft) out.check = 'Bathrooms unknown: price assumes the smallest';
+  return out;
+}
+
 function fillReply(text, lead){
-  const price = lead?.quote ?? cardPrice(lead?.service, lead?.sqft);
+  const qp = lead ? quickPricing(S.cfg, lead) : {};
+  const price = lead?.quote ?? qp.price ?? cardPrice(lead?.service, lead?.sqft);
   const link = lead?.service === 'junk' ? S.cfg.stripeLinks.junk : S.cfg.stripeLinks.cleaning;
   const day = lead?.jobDate ? new Date(lead.jobDate).toLocaleString('en-US',{timeZone:TZ, weekday:'long', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) : '[day]';
   return text
     .replaceAll('{first}', lead ? first(lead.name) : '[name]')
     .replaceAll('{price_less25}', price ? String(price-25) : '[price]')
     .replaceAll('{price}', price ? String(price) : '[price]')
+    .replaceAll('{home}', qp.home || 'home')
+    .replaceAll('{alt}', qp.alt ? String(qp.alt) : '[price]')
+    .replaceAll('{hours}', qp.hours || '[X]')
     .replaceAll('{sqft}', lead?.sqft ? Number(lead.sqft).toLocaleString('en-US') : '[sq ft]')
     .replaceAll('{day}', day)
     .replaceAll('{link}', link);
 }
 function suggestedReplyId(lead){
-  const map = {biweekly:'first_recurring', onetime:'first_onetime', deep:'first_deep', moveout:'first_moveout', junk:'first_onetime', commercial:'first_commercial'};
+  const map = {biweekly:'first_recurring', monthly:'first_monthly', onetime:'first_onetime', deep:'first_deep', moveout:'first_moveout', junk:'first_onetime', commercial:'first_commercial'};
   if (lead.stage === 'New') return map[lead.service] || 'first_onetime';
   if (['Replied','Quoted','Follow-up'].includes(lead.stage)) {
     const st = S.cfg.followUp.steps[lead.followStep||0]; return st?.reply || 'nudge_24h';
@@ -889,7 +918,7 @@ function sheetHTML(l){
 
       <div class="sec"><div class="actions">${quick.join('')}</div></div>
 
-      <div class="sec"><div class="lbl">Send next</div><div class="list">
+      <div class="sec"><div class="lbl">Send next</div>${(() => { const q = quickPricing(S.cfg, l); return q.check && l.stage==='New' ? `<div class="due soon"><b>Check this one</b><span>${esc(q.check)}</span></div>` : ''; })()}<div class="list">
         ${top.map(replyCard).join('')}
         <details class="more"><summary>All replies (${rest.length})</summary><div class="list">${rest.map(replyCard).join('')}</div></details>
       </div></div>
