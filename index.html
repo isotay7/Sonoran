@@ -358,6 +358,7 @@ function fillReply(text, lead){
   const day = lead?.jobDate ? new Date(lead.jobDate).toLocaleString('en-US',{timeZone:TZ, weekday:'long', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) : '[day]';
   return text
     .replaceAll('{first}', lead ? first(lead.name) : '[name]')
+    .replaceAll('{floor}', price ? String(Math.ceil(price*(S.cfg.flexFloor||.9)/5)*5) : '[price]')
     .replaceAll('{price_less25}', price ? String(price-25) : '[price]')
     .replaceAll('{price}', price ? String(price) : '[price]')
     .replaceAll('{home}', qp.home || 'home')
@@ -858,7 +859,17 @@ function pricesHTML(){
       </div>
       <div id="pc-out"></div>
     </div>
-    ${sect('Price card')}
+    ${sect('Standard cleaning by bed / bath')}
+    <div class="panel tablewrap" style="padding:8px"><table class="pc">
+      <tr><th>Home</th><th>One-time</th><th>Every 2 wks</th><th>Monthly</th><th>Lowest (one-time)</th></tr>
+      ${(S.cfg.quickPrices||[]).map(r => `<tr><td>${r.beds} bd / ${r.beds===2&&r.baths===3?'2½+':r.baths} ba</td><td class="strong">${money(r.onetime)}</td><td class="strong">${money(r.biweekly)}</td><td class="strong">${money(r.monthly)}</td><td>${money(Math.ceil(r.onetime*(S.cfg.flexFloor||.9)/5)*5)}</td></tr>`).join('')}
+      <tr><td>5+ bd</td><td colspan="4" style="text-align:left">Walkthrough first, then quote</td></tr>
+    </table></div>
+    ${sect('Add-ons and junk removal')}
+    <div class="panel tablewrap" style="padding:8px"><table class="pc">
+      ${[...(S.cfg.addOns||[]), {name:'Travel outside our 9 cities', price:S.cfg.travelFee||20}, ...(S.cfg.junkPrices||[]).map(j => ({name:'Junk: '+j.name, price:j.price}))].map(a => `<tr><td>${esc(a.name)}</td><td class="strong">${money(a.price)}</td></tr>`).join('')}
+    </table></div>
+    ${sect('Deep / move-out by sq ft')}
     <div class="panel tablewrap" style="padding:8px"><table class="pc">
       <tr><th>Sq ft</th>${svcs.map(s => `<th>${({biweekly:'Biweekly',onetime:'One-time',deep:'Deep',moveout:'Move-out'})[s]}</th>`).join('')}</tr>
       ${S.cfg.tiers.map(t => `<tr><td>${esc(t.label.replace(' sq ft','').replace('Up to ','≤ '))}</td>${svcs.map(s => `<td class="strong">${money(t[s])}</td>`).join('')}</tr>`).join('')}
