@@ -34,6 +34,20 @@ export default {
         return new Response('Test Thumbtack lead sent. Check your phone alert and Sonoran for "Test Lead".', { status: 200 });
       } catch (e) { return new Response('Relay error: ' + e.message, { status: 500 }); }
     }
+    // Public quote form on the website (no key: hidden-field bot trap + size limits instead)
+    if (url.pathname === '/quote') {
+      const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
+      if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+      if (req.method !== 'POST') return new Response('Not found', { status: 404, headers: cors });
+      let q = {}; try { q = JSON.parse((await req.text()).slice(0, 4000)); } catch {}
+      if (q.website || !q.name || !q.phone) return new Response('ok', { status: 200, headers: cors });
+      const clip = (v, n) => String(v ?? '').slice(0, n);
+      const lead = { name: clip(q.name, 60), phone: clip(q.phone, 20), city: clip(q.city, 40), zip: clip(q.zip, 10),
+        service: ['biweekly', 'monthly', 'onetime', 'deep', 'moveout', 'junk'].includes(q.service) ? q.service : 'onetime',
+        beds: Number(q.beds) || null, baths: Number(q.baths) || null, sqft: Number(q.sqft) || null, source: 'Website', notes: clip(q.notes, 600) };
+      ctx.waitUntil(handleManual(lead, env).catch(e => console.log('quote error', e.stack)));
+      return new Response('ok', { status: 200, headers: cors });
+    }
     // Thumbtack may check the address with a quick request before saving. Always answer OK here.
     if (url.pathname === '/thumbtack' && req.method !== 'POST') return new Response('ok', { status: 200 });
     if (req.method !== 'POST') return new Response('Not found', { status: 404 });
@@ -175,6 +189,18 @@ function priceFor(cfg, service, sqft) {
   const t = (cfg.tiers || []).find(t => sqft <= t.max);
   return t ? t[service] : null;
 }
+function firstReply(cfg, lead, first) {
+  const q = cfg ? quickPricing(cfg, lead) : { check: 'No price card' };
+  const ids = { biweekly: 'first_recurring', monthly: 'first_monthly', onetime: 'first_onetime', deep: 'first_deep', moveout: 'first_moveout' };
+  const tpl = (cfg?.replies || []).find(r => r.id === ids[lead.service]);
+  let reply = '';
+  if (tpl && q.price && (q.alt || ['deep', 'moveout'].includes(lead.service))) {
+    reply = tpl.text.replaceAll('{first}', first).replaceAll('{home}', q.home)
+      .replaceAll('{price}', String(q.price)).replaceAll('{alt}', String(q.alt ?? '')).replaceAll('{hours}', q.hours || '3');
+  }
+  const body = reply ? `${q.check ? 'CHECK: ' + q.check + '\n\n' : ''}Copy and send:\n${reply}` : `CHECK THIS ONE: ${q.check || 'no price'}`;
+  return { q, reply, body };
+}
 async function logRaw(env, kind, body) {
   await edit(env, 'data/inbox.json', { events: [] }, d => {
     d.events = d.events || [];
@@ -283,17 +309,8 @@ async function handleThumbtack(body, env) {
   }, `Relay: new Thumbtack lead ${name}`);
   if (added) {
     const target = cfg?.targetZips?.includes(zip) ? '' : ' (outside target area)';
-    const lead = { name, service, sqft, beds, baths };
-    const q = cfg ? quickPricing(cfg, lead) : { check: 'No price card' };
-    const ids = { biweekly: 'first_recurring', monthly: 'first_monthly', onetime: 'first_onetime', deep: 'first_deep', moveout: 'first_moveout' };
-    const tpl = (cfg?.replies || []).find(r => r.id === ids[service]);
-    let reply = '';
-    if (tpl && q.price && (q.alt || ['deep', 'moveout'].includes(service))) {
-      reply = tpl.text.replaceAll('{first}', String(cust.firstName || name).split(' ')[0]).replaceAll('{home}', q.home)
-        .replaceAll('{price}', String(q.price)).replaceAll('{alt}', String(q.alt ?? '')).replaceAll('{hours}', q.hours || '3');
-    }
+    const { body } = firstReply(cfg, { name, service, sqft, beds, baths }, String(cust.firstName || name).split(' ')[0]);
     const head = `${cfg?.services?.[service] || service} · ${loc.city || ''} ${zip}${target}`;
-    const body = reply ? `${q.check ? 'CHECK: ' + q.check + '\n\n' : ''}Copy and send:\n${reply}` : `CHECK THIS ONE: ${q.check || 'no price'}`;
     await push(env, `New lead: ${name}`, `${head}\n${body}`.slice(0, 1020));
   }
 }
@@ -309,11 +326,12 @@ async function handleManual(b, env) {
     d.leads.unshift({
       id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Date.now().toString(36), name, phone: b.phone || '', source: b.source || 'Website',
       zip: String(b.zip || ''), city: b.city || '', service, sqft, beds: b.beds ?? null, baths: b.baths ?? null, pets: '',
-      quote: priceFor(cfg, service, sqft), stage: 'New', createdAt: azIso(), lastOutAt: null, followStep: 0,
-      nextAction: '', nextDue: null, jobDate: null, cleaner: '', cleanerPay: null, leadCost: null,
+      quote: (cfg ? quickPricing(cfg, { service, sqft, beds: b.beds, baths: b.baths }).price : null) ?? priceFor(cfg, service, sqft), stage: 'New', createdAt: azIso(), lastOutAt: null, followStep: 0,
+      nextAction: '', nextDue: null, jobDate: null, cleaner: '', cleanerPay: null, leadCost: b.source === 'Website' ? 0 : null,
       paid: false, reviewAsked: false, lostReason: '', didRight: '', doDifferent: '', address: '',
       notes: String(b.notes || b.message || '').slice(0, 1500), history: [{ t: azIso(), by: 'Relay', text: `New lead from ${b.source || 'Website'}` }]
     });
   }, `Relay: new lead ${name}`);
-  await push(env, `New lead: ${name}`, `${b.source || 'Website'}. Reply within 5 minutes.`);
+  const { body } = firstReply(cfg, { name, service, sqft, beds: b.beds, baths: b.baths }, name.split(' ')[0]);
+  await push(env, `New lead: ${name}`, `${b.source || 'Website'} · ${cfg?.services?.[service] || service}${b.city ? ' · ' + b.city : ''}${b.phone ? ' · ' + b.phone : ''}\nText them:\n${body}`.slice(0, 1020));
 }
