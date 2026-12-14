@@ -44,7 +44,8 @@ export default {
       const clip = (v, n) => String(v ?? '').slice(0, n);
       const lead = { name: clip(q.name, 60), phone: clip(q.phone, 20), city: clip(q.city, 40), zip: clip(q.zip, 10),
         service: ['biweekly', 'monthly', 'onetime', 'deep', 'moveout', 'junk'].includes(q.service) ? q.service : 'onetime',
-        beds: Number(q.beds) || null, baths: Number(q.baths) || null, sqft: Number(q.sqft) || null, source: 'Website', notes: clip(q.notes, 600) };
+        beds: Number(q.beds) || null, baths: Number(q.baths) || null, sqft: Number(q.sqft) || null, source: 'Website',
+        notes: (q.src ? `[Came from: ${clip(q.src, 40)}] ` : '') + clip(q.notes, 600), via: clip(q.src, 40) };
       ctx.waitUntil(handleManual(lead, env).catch(e => console.log('quote error', e.stack)));
       return new Response('ok', { status: 200, headers: cors });
     }
@@ -329,9 +330,9 @@ async function handleManual(b, env) {
       quote: (cfg ? quickPricing(cfg, { service, sqft, beds: b.beds, baths: b.baths }).price : null) ?? priceFor(cfg, service, sqft), stage: 'New', createdAt: azIso(), lastOutAt: null, followStep: 0,
       nextAction: '', nextDue: null, jobDate: null, cleaner: '', cleanerPay: null, leadCost: b.source === 'Website' ? 0 : null,
       paid: false, reviewAsked: false, lostReason: '', didRight: '', doDifferent: '', address: '',
-      notes: String(b.notes || b.message || '').slice(0, 1500), history: [{ t: azIso(), by: 'Relay', text: `New lead from ${b.source || 'Website'}` }]
+      notes: String(b.notes || b.message || '').slice(0, 1500), history: [{ t: azIso(), by: 'Relay', text: `New lead from ${b.source || 'Website'}${b.via ? ' (came from ' + b.via + ')' : ''}` }]
     });
   }, `Relay: new lead ${name}`);
   const { body } = firstReply(cfg, { name, service, sqft, beds: b.beds, baths: b.baths }, name.split(' ')[0]);
-  await push(env, `New lead: ${name}`, `${b.source || 'Website'} · ${cfg?.services?.[service] || service}${b.city ? ' · ' + b.city : ''}${b.phone ? ' · ' + b.phone : ''}\nText them:\n${body}`.slice(0, 1020));
+  await push(env, `New lead: ${name}`, `${b.source || 'Website'}${b.via ? ' via ' + b.via : ''} · ${cfg?.services?.[service] || service}${b.city ? ' · ' + b.city : ''}${b.phone ? ' · ' + b.phone : ''}\nText them:\n${body}`.slice(0, 1020));
 }
