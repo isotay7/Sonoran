@@ -738,6 +738,49 @@ function fin(){
   return {F, owners, putIn, revenue, paidCount: paidLeads.length, byCat, costTotal, stripeFees, profit, owed, owedTotal, stripeNet, cashOnHand, leadTotal, lead7, ttJobs,
     tax: Math.max(0, profit*S.cfg.taxReserve), share: profit/owners.length};
 }
+
+/* ---------- taxes: everything the 1065, K-1s and 1099s need, by year ---------- */
+function taxYear(y){
+  const F = S.fin || {entries:[]};
+  const inY = d => String(d||'').slice(0,4) === String(y);
+  const jobs = S.leads.filter(l => l.paid && inY(l.jobDate || l.createdAt));
+  const gross = jobs.reduce((a,l) => a + (Number(l.quote)||0), 0);
+  const costs = F.entries.filter(e => e.type==='cost' && inY(e.date));
+  const byCat = {}; costs.forEach(e => byCat[e.cat] = (byCat[e.cat]||0) + Number(e.amount));
+  const stripeFees = Number(F.stripe?.fees)||0;
+  const expenses = costs.reduce((a,e) => a + Number(e.amount), 0) + stripeFees;
+  const net = gross - expenses;
+  const owners = F.owners || ['Tay','JE','RJ','JC'];
+  // 1099 tracker: what each cleaner was paid this year (from the jobs they did)
+  const pay = {};
+  jobs.forEach(l => { const c = (l.cleaner||'').trim(); const p = Number(l.cleanerPay)||0; if (!c || /owner/i.test(c) || !p) return; pay[c] = (pay[c]||0) + p; });
+  return {y, jobs:jobs.length, gross, byCat, stripeFees, expenses, net, owners, share: net/owners.length, pay};
+}
+function taxHTML(){
+  const y = new Date().getFullYear();
+  const t = taxYear(y);
+  const T = S.cfg.tax || {};
+  const limit = T.limit1099 || 2000;
+  const ded = (T.deadlines || []);
+  const todo = (T.todo || []);
+  return `${sect('Taxes ' + y)}
+    <div class="panel tablewrap"><table class="pc">
+      <tr><td>Gross receipts (${t.jobs} paid jobs)</td><td>${money(r2(t.gross))}</td></tr>
+      ${Object.entries(t.byCat).sort((a,b)=>b[1]-a[1]).map(([c,v]) => `<tr><td>${esc(c)}</td><td>−${money(r2(v))}</td></tr>`).join('')}
+      <tr><td>Card / Stripe fees</td><td>−${money(r2(t.stripeFees))}</td></tr>
+      <tr><td class="strong">${t.net<0?'Business loss':'Business profit'} (Form 1065)</td><td class="strong">${sm(t.net)}</td></tr>
+      <tr><td>Each owner's K-1 (25%)</td><td>${sm(t.share)}</td></tr>
+      <tr><td>Tax set-aside (${Math.round(S.cfg.taxReserve*100)}% of profit)</td><td>${money(r2(Math.max(0, t.net*S.cfg.taxReserve)))}</td></tr>
+    </table>
+    <p class="note" style="margin:10px 2px 0">Owner money put in and paybacks are not income or expenses, so they are left out here.</p></div>
+    <div class="panel tablewrap" style="margin-top:10px"><table class="pc">
+      <tr><td class="strong">Cleaner paid in ${y}</td><td class="strong">1099?</td></tr>
+      ${Object.keys(t.pay).length ? Object.entries(t.pay).sort((a,b)=>b[1]-a[1]).map(([c,v]) => `<tr><td>${esc(c)} · ${money(r2(v))}</td><td>${v >= limit ? '<b style="color:var(--red)">Yes</b>' : `No (${money(r2(limit - v))} to go)`}</td></tr>`).join('') : '<tr><td>No cleaner payments yet</td><td>—</td></tr>'}
+    </table>
+    <p class="note" style="margin:10px 2px 0">A 1099-NEC is needed once one cleaner is paid ${money(limit)} or more in a year. Get a W-9 from every cleaner before their first job anyway.</p></div>
+    ${ded.length ? `<div class="panel" style="margin-top:10px">${ded.map(d => `<div class="note" style="margin:6px 2px"><b>${esc(d.date)}</b>: ${esc(d.what)}</div>`).join('')}</div>` : ''}
+    ${todo.length ? `<div class="panel" style="margin-top:10px"><div class="note" style="margin:2px 2px 6px"><b>Missing for the return</b></div>${todo.map(x => `<div class="note" style="margin:6px 2px">• ${esc(x)}</div>`).join('')}</div>` : ''}`;
+}
 const sm = n => (n<0?'−':'') + money(r2(Math.abs(n)));
 function numsHTML(){
   const f = fin();
@@ -790,6 +833,8 @@ function numsHTML(){
       <tr><td>Each owner's 25%</td><td>${sm(f.share)}</td></tr>
     </table></div>
     <p class="note">Thumbtack spend in the last 7 days: <b>${money(r2(f.lead7))}</b>.</p>
+
+    ${taxHTML()}
 
     <div class="sect"><h3>Every dollar</h3><span class="n">${ents.length}</span><button class="btn sm pri" id="finadd" style="margin-left:auto">${ICON.plus}Add</button></div>
     ${S.finForm ? finFormHTML() : ''}
