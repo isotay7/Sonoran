@@ -241,6 +241,11 @@ table.pc td.strong{font:700 16px/1 var(--display)}
 .setup .btn.cop{width:100%;min-height:54px;font-size:17px;margin-top:6px}
 ul.rules{margin:0;padding-left:20px} ul.rules li{margin:6px 0}
 .zips{display:flex;flex-wrap:wrap;gap:6px}
+
+#qb label{display:block;font-size:13px;font-weight:700;color:#5b6472;min-width:0}
+#qb label input:not([type=checkbox]),#qb select{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;min-height:46px;padding:8px 10px;border:2px solid #d5dbe3;border-radius:10px;background:#fff;color:#16202e;box-sizing:border-box}
+#qb textarea{box-sizing:border-box;border:2px solid #d5dbe3;font-size:16px}
+#qb label.fed{display:flex;align-items:center;gap:10px;font-size:15px;color:#16202e;margin-top:20px}
 </style>
 </head>
 <body>
@@ -359,6 +364,7 @@ function fillReply(text, lead){
   return text
     .replaceAll('{first}', lead ? first(lead.name) : '[name]')
     .replaceAll('{floor}', price ? String(Math.ceil(price*(S.cfg.flexFloor||.9)/5)*5) : '[price]')
+    .replaceAll('{price_less50}', price ? String(price-50) : '[price]')
     .replaceAll('{price_less25}', price ? String(price-25) : '[price]')
     .replaceAll('{price}', price ? String(price) : '[price]')
     .replaceAll('{home}', qp.home || 'home')
@@ -893,9 +899,77 @@ function pcOut(){
   out.innerHTML = `<div class="calc"><span class="q">${money(p)}</span><span class="note">Cleaner gets ${money(r2(s.cleaner))}, card fee ${money(r2(s.fee))}, Sonoran keeps <b>${money(r2(s.keep))}</b></span></div>`;
 }
 
+/* ---------- quick reply builder: paste the customer's message, get ready-to-send replies ---------- */
+function parseLead(t){
+  t = String(t||'');
+  const low = t.toLowerCase();
+  const num = v => Number(String(v).replace(/\s*(1\/2|½)/, '.5').replace(/\s+/g,''));
+  const out = {};
+  let m = t.match(/(?:name\s*[:\-]\s*|my name is |i'?m |this is |^hi,? |^hello,? )([A-Z][a-z]+)/im);
+  if (!m) { const fl = t.trim().split('\n')[0].trim(); const w = fl.split(/\s+/); if (w.length <= 3 && /^[A-Z][a-z]+$/.test(w[0])) m = [null, w[0]]; }
+  if (m && !/^(Hi|Hello|Hey|Need|Looking|House|Cleaning|Every|Just|Standard|Deep|Move|Bedrooms?|Bathrooms?)$/.test(m[1])) out.name = m[1];
+  m = low.match(/(\d)\s*(?:\+\s*)?(?:bed|br\b|bd\b|bdrm|bedroom)/); if (m) out.beds = Number(m[1]);
+  m = low.match(/(\d(?:\.5)?(?:\s*(?:1\/2|½))?)\s*(?:\+\s*)?(?:bath|ba\b|bathroom)/); if (m) out.baths = num(m[1]);
+  m = low.match(/([\d,]{3,6})\s*(?:sq|square|sf\b)/); if (m) out.sqft = Number(m[1].replace(/,/g,''));
+  if (/junk|haul|removal|dump|mattress|couch pickup/.test(low)) out.service = 'junk';
+  else if (/commercial|office|business space/.test(low)) out.service = 'commercial';
+  else if (/move[\s-]?out|move[\s-]?in|moving out|moving in/.test(low)) out.service = 'moveout';
+  else if (/deep clean|deep cleaning|\bdeep\b/.test(low)) out.service = 'deep';
+  else if (/once a month|monthly|every month/.test(low)) out.service = 'monthly';
+  else if (/every 2 weeks|every two weeks|bi-?weekly|every other week|\bweekly\b|every week/.test(low)) out.service = 'biweekly';
+  else if (/just once|one[\s-]?time|once\b/.test(low)) out.service = 'onetime';
+  if (/federal|fed employee|government employee|\bgov\b|usps|postal|\bva\b|military|veteran/.test(low)) out.fed = true;
+  return out;
+}
+const QB = { text:'', name:'', beds:'', baths:'', sqft:'', service:'biweekly', fed:false };
+function qbLead(){ return { name: QB.name || 'there', beds: QB.beds, baths: QB.baths, sqft: QB.sqft, service: QB.service, stage: 'New' }; }
+function qbFill(text){
+  const lead = qbLead();
+  const qp = quickPricing(S.cfg, lead);
+  const price = qp.price ?? cardPrice(lead.service, lead.sqft);
+  return fillReply(text, lead)
+    .replaceAll('{price_less50}', price ? String(price-50) : '[price]');
+}
+function qbOut(){
+  const box = $('#qb-out'); if (!box) return;
+  const lead = qbLead();
+  const qp = quickPricing(S.cfg, lead);
+  const sug = suggestedReplyId(lead);
+  const order = [sug, QB.fed ? 'discount_federal' : null, 'discount_first', 'pushback', 'nudge_1h', 'nudge_24h'].filter(Boolean);
+  const list = [...order.map(id => S.cfg.replies.find(r => r.id === id)).filter(Boolean), ...S.cfg.replies.filter(r => !order.includes(r.id))];
+  const card = (r, top) => { const t = qbFill(r.text); return `<div class="reply ${top?'sug':''}"><div class="rl">${esc(r.label)}${top?'<span class="tag copper">Send this first</span>':''}</div><div class="rt">${esc(t)}</div><button class="btn sm pri" data-copy="${esc(t)}">Copy</button></div>`; };
+  const price = qp.price ? `<div class="calc"><span class="q">${money(qp.price)}</span><span class="note">${esc(qp.home)}${qp.alt ? ` · other option ${money(qp.alt)}` : ''}${qp.hours ? ` · about ${qp.hours} hrs` : ''}</span></div>` : '';
+  box.innerHTML = `${qp.check ? `<div class="warn" style="margin-top:10px">${esc(qp.check)}</div>` : ''}${price}
+    <div class="list">${list.map((r,i) => card(r, i===0)).join('')}</div>`;
+  box.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(b.dataset.copy));
+}
+function bindQB(){
+  const f = $('#qb'); if (!f) return;
+  const sync = () => { ['name','beds','baths','sqft','service'].forEach(k => { const el = f.querySelector(`[name=${k}]`); if (el) el.value = QB[k] ?? ''; }); f.querySelector('[name=fed]').checked = !!QB.fed; };
+  f.querySelector('[name=text]').oninput = e => { QB.text = e.target.value; const p = parseLead(QB.text); Object.assign(QB, { name:'', beds:'', baths:'', sqft:'' }, p); if (!p.service) QB.service = QB.service || 'biweekly'; if (!p.fed) QB.fed = false; sync(); qbOut(); };
+  ['name','beds','baths','sqft','service'].forEach(k => f.querySelector(`[name=${k}]`).oninput = e => { QB[k] = e.target.value; if (k==='beds'||k==='baths'||k==='sqft') QB[k] = e.target.value === '' ? '' : Number(e.target.value); qbOut(); });
+  f.querySelector('[name=service]').onchange = e => { QB.service = e.target.value; qbOut(); };
+  f.querySelector('[name=fed]').onchange = e => { QB.fed = e.target.checked; qbOut(); };
+  f.querySelector('#qb-clear').onclick = () => { Object.assign(QB, { text:'', name:'', beds:'', baths:'', sqft:'', service:'biweekly', fed:false }); f.querySelector('[name=text]').value=''; sync(); qbOut(); };
+  qbOut();
+}
 function repliesHTML(){
-  return `<p class="note" style="margin-top:16px">Open a lead to get these filled in with the customer's name and price.</p>
-    <div class="list">${S.cfg.replies.map(r => `<div class="reply"><div class="rl">${esc(r.label)}</div><div class="rt">${esc(r.text)}</div><button class="btn sm pri" data-copy="${esc(r.text)}">Copy</button></div>`).join('')}</div>
+  const svc = [['biweekly','Every 2 weeks'],['monthly','Monthly'],['onetime','One-time'],['deep','Deep clean'],['moveout','Move-out'],['junk','Junk removal'],['commercial','Commercial']];
+  return `<div class="card" id="qb" style="margin-top:16px">
+      <div class="rl" style="font-weight:800;font-size:17px">Quick reply</div>
+      <p class="note">Paste what the customer sent. Name, size and service fill in, and every reply below gets their name and our price.</p>
+      <textarea name="text" rows="4" placeholder="Paste their message or the Thumbtack details here" style="width:100%;font:inherit;padding:10px;border-radius:10px">${esc(QB.text)}</textarea>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px">
+        <label>First name<input name="name" value="${esc(QB.name)}"></label>
+        <label>Service<select name="service">${svc.map(([v,t]) => `<option value="${v}" ${QB.service===v?'selected':''}>${t}</option>`).join('')}</select></label>
+        <label>Bedrooms<input name="beds" type="number" min="1" max="6" value="${esc(QB.beds)}"></label>
+        <label>Bathrooms<input name="baths" type="number" min="1" max="5" step="0.5" value="${esc(QB.baths)}"></label>
+        <label>Sq ft (if they gave it)<input name="sqft" type="number" value="${esc(QB.sqft)}"></label>
+        <label class="fed"><input name="fed" type="checkbox" ${QB.fed?'checked':''} style="width:22px;height:22px">Federal employee (+$25 off)</label>
+      </div>
+      <button class="btn sm" id="qb-clear" style="margin-top:8px">Clear</button>
+      <div id="qb-out"></div>
+    </div>
     <div style="height:28px"></div>`;
 }
 
@@ -1021,6 +1095,7 @@ function bind(){
   bindFin();
   if ($('#fab')) $('#fab').onclick = () => { S.adding = true; render(); $('#addform [name=name]')?.focus(); };
   const q = $('#q'); if (q) q.oninput = () => { S.q = q.value; const pos = q.selectionStart; render(); const nq = $('#q'); nq.focus(); nq.setSelectionRange(pos,pos); };
+  if (S.tab === 'replies') bindQB();
   const ps = $('#pc-svc'), pq = $('#pc-sqft'); if (ps) { ps.onchange = pcOut; pq.oninput = pcOut; pcOut(); }
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { S.open = null; render(); });
   document.querySelectorAll('[data-closeadd]').forEach(b => b.onclick = () => { S.adding = false; render(); });
