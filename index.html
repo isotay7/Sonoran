@@ -980,7 +980,7 @@ function qbOut(){
   const lead = qbLead();
   const qp = quickPricing(S.cfg, lead);
   const sug = suggestedReplyId(lead);
-  const order = [sug, QB.fed ? 'discount_federal' : null, 'discount_first', 'pushback', 'nudge_1h', 'nudge_24h'].filter(Boolean);
+  const order = [sug, 'discount_first', 'pushback', 'nudge_1h', 'nudge_24h'].filter(Boolean);
   const list = [...order.map(id => S.cfg.replies.find(r => r.id === id)).filter(Boolean), ...S.cfg.replies.filter(r => !order.includes(r.id))];
   const card = (r, top) => { const t = qbFill(r.text); return `<div class="reply ${top?'sug':''}"><div class="rl">${esc(r.label)}${top?'<span class="tag copper">Send this first</span>':''}</div><div class="rt">${esc(t)}</div><button class="btn sm pri" data-copy="${esc(t)}">Copy</button></div>`; };
   const price = qp.price ? `<div class="calc"><span class="q">${money(qp.price)}</span><span class="note">${esc(qp.home)}${qp.alt ? ` · other option ${money(qp.alt)}` : ''}${qp.hours ? ` · about ${qp.hours} hrs` : ''}</span></div>` : '';
@@ -990,11 +990,10 @@ function qbOut(){
 }
 function bindQB(){
   const f = $('#qb'); if (!f) return;
-  const sync = () => { ['name','beds','baths','sqft','service'].forEach(k => { const el = f.querySelector(`[name=${k}]`); if (el) el.value = QB[k] ?? ''; }); f.querySelector('[name=fed]').checked = !!QB.fed; };
+  const sync = () => { ['name','beds','baths','sqft','service'].forEach(k => { const el = f.querySelector(`[name=${k}]`); if (el) el.value = QB[k] ?? ''; }); };
   f.querySelector('[name=text]').oninput = e => { QB.text = e.target.value; const p = parseLead(QB.text); Object.assign(QB, { name:'', beds:'', baths:'', sqft:'' }, p); if (!p.service) QB.service = QB.service || 'biweekly'; if (!p.fed) QB.fed = false; sync(); qbOut(); };
   ['name','beds','baths','sqft','service'].forEach(k => f.querySelector(`[name=${k}]`).oninput = e => { QB[k] = e.target.value; if (k==='beds'||k==='baths'||k==='sqft') QB[k] = e.target.value === '' ? '' : Number(e.target.value); qbOut(); });
   f.querySelector('[name=service]').onchange = e => { QB.service = e.target.value; qbOut(); };
-  f.querySelector('[name=fed]').onchange = e => { QB.fed = e.target.checked; qbOut(); };
   f.querySelector('#qb-clear').onclick = () => { Object.assign(QB, { text:'', name:'', beds:'', baths:'', sqft:'', service:'biweekly', fed:false }); f.querySelector('[name=text]').value=''; sync(); qbOut(); };
   qbOut();
 }
@@ -1010,7 +1009,6 @@ function repliesHTML(){
         <label>Bedrooms<input name="beds" type="number" min="1" max="6" value="${esc(QB.beds)}"></label>
         <label>Bathrooms<input name="baths" type="number" min="1" max="5" step="0.5" value="${esc(QB.baths)}"></label>
         <label>Sq ft (if they gave it)<input name="sqft" type="number" value="${esc(QB.sqft)}"></label>
-        <label class="fed"><input name="fed" type="checkbox" ${QB.fed?'checked':''} style="width:22px;height:22px">Federal employee (+$25 off)</label>
       </div>
       <button class="btn sm" id="qb-clear" style="margin-top:8px">Clear</button>
       <div id="qb-out"></div>
