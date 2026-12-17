@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Sonoran">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon-180.png?v=2">
+<link rel="apple-touch-icon" href="icon-180.png?v=3">
 <title>Sonoran</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -48,7 +48,7 @@ button{cursor:pointer}
 .top{background:var(--night);color:var(--on-night);padding-top:env(safe-area-inset-top,0px);position:relative;overflow:hidden}
 .top .bar{display:flex;align-items:center;gap:10px;min-height:58px;position:relative;z-index:1}
 .brand{display:flex;align-items:center;gap:9px;font:800 21px/1 var(--display);letter-spacing:-.02em}
-.brand svg{width:30px;height:30px}
+.brand svg,.brand img{width:30px;height:30px}
 .sync{margin-left:auto;font-size:12.5px;color:var(--on-night-dim);display:flex;align-items:center;gap:6px}
 .dot{width:8px;height:8px;border-radius:50%;background:#7BD389}
 .dot.busy{background:var(--sun)} .dot.err{background:#FF7A6B}
@@ -541,7 +541,7 @@ const RAYS = (() => { let p=''; const n=13; for(let i=0;i<n;i++){ const a0=Math.
   p+=`<path d="M380 420 L${380+R*Math.cos(a0)} ${420+R*Math.sin(a0)} L${380+R*Math.cos(a1)} ${420+R*Math.sin(a1)}Z" fill="${i%2?'#E2603A':'#F2B634'}" opacity="${i%2?.16:.12}"/>`; }
   return `<svg class="rays" viewBox="0 0 760 420" aria-hidden="true" style="transform:rotate(180deg)">${p}<circle cx="380" cy="420" r="70" fill="#F2B634" opacity=".9"/><circle cx="380" cy="420" r="96" fill="none" stroke="#F2B634" stroke-opacity=".35" stroke-width="2"/></svg>`; })();
 const ICON = {
-  logo:`<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#FAF6EF"/><circle cx="31" cy="15" r="9" fill="#D9692E" opacity=".25"/><g fill="none" stroke="#2F5D46" stroke-linecap="round" stroke-linejoin="round"><path d="M24 9v32" stroke-width="7"/><path d="M24 31h-7.5a3 3 0 0 1-3-3v-8" stroke-width="5.5"/><path d="M24 25h7.5a3 3 0 0 0 3-3v-7" stroke-width="5.5"/><path d="M10 42.5h28" stroke-width="2.5"/></g></svg>`,
+  logo:`<img src="logo-holiday.png" alt="" width="30" height="30" style="border-radius:50%">`,
   today:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
   leads:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>`,
   nums:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>`,
