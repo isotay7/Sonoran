@@ -84,6 +84,29 @@ button{cursor:pointer}
 .owe.zero .amt{color:var(--muted);font-size:16px;font-weight:600}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--stone);border-radius:12px;padding:4px;gap:4px}
 .seg button{border:0;background:transparent;border-radius:9px;padding:11px 8px;font:600 14px/1.1 var(--body);color:var(--ink);cursor:pointer}
+.seg.two{grid-template-columns:repeat(2,1fr)}
+.panel .btn svg,#cadd svg{width:18px;height:18px;flex:none}
+#tform .btn,#cadd,#cform .btn{display:flex;align-items:center;justify-content:center;gap:8px}
+.task{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:var(--r-md);box-shadow:var(--lift);padding:12px 12px 12px 10px}
+.task .ck{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid var(--line);background:var(--card);display:grid;place-items:center;color:#fff;cursor:pointer}
+.task .ck svg{width:18px;height:18px}
+.task.done .ck{background:var(--green);border-color:var(--green)}
+.task.done .tx{text-decoration:line-through;color:var(--muted)}
+.task .tx{flex:1;min-width:0;font-weight:600;font-size:15px;line-height:1.3}
+.task .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
+.task .del{flex:none;border:0;background:none;color:var(--muted);padding:6px;border-radius:8px;font-size:12px;font-weight:700}
+.task .del svg{width:16px;height:16px}
+.cl{background:var(--card);border-radius:var(--r-md);box-shadow:var(--lift);padding:14px}
+.cl .top1{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cl .nm{font-weight:800;font-size:16.5px;font-family:var(--display)}
+.cl .line{font-size:14px;color:var(--ink);margin-top:6px;line-height:1.35}
+.cl .line b{color:var(--muted);font-weight:600}
+.docs{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.docs button{border:1.5px solid var(--line);background:var(--card);border-radius:10px;padding:7px 10px;font-weight:700;font-size:13px;min-height:36px;color:var(--muted)}
+.docs button.ok{background:var(--green-soft);border-color:var(--green);color:var(--green)}
+.role{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.35}
+.role:first-child{border-top:0}
+.role b{flex:none;width:34px}
 .seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(19,37,74,.18)}
 .ledger{background:var(--card);border-radius:var(--r-lg);box-shadow:var(--lift);overflow:hidden}
 .le{display:flex;align-items:center;gap:10px;padding:12px 6px 12px 14px;border-bottom:1px solid var(--line)}
@@ -132,8 +155,8 @@ button{cursor:pointer}
 
 /* nav */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--night);padding-bottom:env(safe-area-inset-bottom,0px)}
-nav.tabs .wrap{display:grid;grid-template-columns:repeat(5,1fr);height:64px;gap:4px;align-items:center}
-nav.tabs button{border:0;background:none;height:50px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11.5px;font-weight:600;color:var(--on-night-dim)}
+nav.tabs .wrap{display:grid;grid-template-columns:repeat(6,1fr);height:64px;gap:2px;align-items:center}
+nav.tabs button{border:0;background:none;height:50px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;color:var(--on-night-dim)}
 nav.tabs button svg{width:22px;height:22px}
 nav.tabs button.on{background:rgba(255,255,255,.1);color:#fff}
 nav.tabs button.on svg{color:var(--sun)}
@@ -274,7 +297,7 @@ const LS = {
 
 const S = {
   cfg:null, leads:[], sha:{}, me:LS.get('me')||'', token:LS.get('token')||'', repo:LS.get('repo')||'isotay7/sonoran-data',
-  daily:{days:{}}, fin:null, finForm:false, tab:'today', filter:'Active', source:'All', q:'', open:null, adding:false, dirty:new Set(), sync:'ok', syncMsg:'',
+  daily:{days:{}}, fin:null, team:null, mine: LS.get('mine')!=='0', teamView:'mine', cForm:null, finForm:false, tab:'today', filter:'Active', source:'All', q:'', open:null, adding:false, dirty:new Set(), sync:'ok', syncMsg:'',
   local: new URLSearchParams(location.search).get('local')
 };
 
@@ -409,7 +432,11 @@ function nextFor(lead){
     return {label:'Job done? Mark it and send the payment link', due: lead.jobDate, reply:'payment'};
   }
   if (lead.stage === 'Done' && !lead.paid) return {label:'Send payment link', due: lead.jobDate || nowIso(), reply:'payment'};
-  if (lead.stage === 'Paid' && !lead.reviewAsked) return {label:'Ask for review + referral', due: lead.jobDate || nowIso(), reply:'review_referral'};
+  if (lead.stage === 'Paid' && !lead.reviewAsked) return {label:'Ask how it looks + send review link', due: nextMorning(lead.jobDate), reply:'review_link'};
+  if (lead.stage === 'Review asked' && !lead.recurringOffered && lead.service !== 'biweekly' && lead.service !== 'weekly' && lead.service !== 'monthly') {
+    const d = new Date(new Date(lead.jobDate || nowIso()).getTime() + 3*864e5);
+    return {label:'Offer recurring (same cleaner)', due: toAzIso(d).slice(0,10)+'T10:00:00'+AZ_OFFSET, reply:'recurring_offer'};
+  }
   return null;
 }
 
@@ -448,6 +475,8 @@ async function load(){
   catch(e){ S.daily = {days:{}}; S.sha.daily = undefined; }
   try { const f = await readJSON('data/finance.json'); S.fin = f.data; S.sha.fin = f.sha; }
   catch(e){ S.fin = {version:1, owners:['Tay','JE','RJ','JC'], stripe:{gross:0,fees:0,status:''}, entries:[]}; S.sha.fin = undefined; }
+  try { const t = await readJSON('data/team.json'); S.team = t.data; S.sha.team = t.sha; }
+  catch(e){ S.team = {version:1, roles:{}, tasks:[], cleaners:[]}; S.sha.team = undefined; }
   setSync('ok', S.local ? 'Local test mode' : 'Synced');
 }
 let saving = null, saveAgain = false;
@@ -519,6 +548,35 @@ async function saveFin(msg, mine){
   setSync('err','Could not save. Refresh and try again.');
 }
 
+async function saveTeam(msg, mine={}){
+  setSync('busy','Saving…');
+  for (let i=0;i<3;i++){
+    try { const r = await writeJSON('data/team.json', S.team, S.sha.team, `${S.me||'Owner'}: ${msg}`); S.sha.team = r.sha; setSync('ok','Saved'); render(); return; }
+    catch(e){
+      if (!e.conflict) { setSync('err', e.message); return; }
+      const t = await readJSON('data/team.json'); const del = new Set(mine.deleted||[]); const ch = new Set(mine.changed||[]);
+      for (const k of ['tasks','cleaners']) {
+        const local = new Map(S.team[k].map(x => [x.id, x]));
+        const remote = t.data[k].filter(x => !del.has(x.id)).map(x => ch.has(x.id) && local.has(x.id) ? local.get(x.id) : x);
+        const ids = new Set(remote.map(x => x.id));
+        S.team[k].forEach(x => { if (!ids.has(x.id) && !del.has(x.id)) remote.push(x); });
+        t.data[k] = remote;
+      }
+      S.team = t.data; S.sha.team = t.sha;
+    }
+  }
+  setSync('err','Could not save. Refresh and try again.');
+}
+const OWNERS = ['Tay','JE','RJ','JC'];
+function ownerFor(l){
+  if (l.owner) return l.owner;
+  const r = S.cfg.routing || {};
+  if (['Done','Paid','Review asked'].includes(l.stage)) return r.after || 'RJ';
+  if (l.stage==='Booked') return r.booked || 'JC';
+  return r.sales || 'Tay';
+}
+const nextMorning = iso => { const d = new Date(new Date(iso||Date.now()).getTime() + 864e5); return toAzIso(d).slice(0,10)+'T09:00:00'+AZ_OFFSET; };
+
 function oneHTML(){
   const t = S.daily.days[todayKey()];
   const st = streak();
@@ -541,6 +599,8 @@ const RAYS = (() => { let p=''; const n=13; for(let i=0;i<n;i++){ const a0=Math.
   p+=`<path d="M380 420 L${380+R*Math.cos(a0)} ${420+R*Math.sin(a0)} L${380+R*Math.cos(a1)} ${420+R*Math.sin(a1)}Z" fill="${i%2?'#E2603A':'#F2B634'}" opacity="${i%2?.16:.12}"/>`; }
   return `<svg class="rays" viewBox="0 0 760 420" aria-hidden="true" style="transform:rotate(180deg)">${p}<circle cx="380" cy="420" r="70" fill="#F2B634" opacity=".9"/><circle cx="380" cy="420" r="96" fill="none" stroke="#F2B634" stroke-opacity=".35" stroke-width="2"/></svg>`; })();
 const ICON = {
+  team:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/></svg>`,
+  phone:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>`,
   logo:`<img src="logo-holiday.png" alt="" width="30" height="30" style="border-radius:50%">`,
   today:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
   leads:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>`,
@@ -558,8 +618,123 @@ const ICON = {
   repeat:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>`
 };
 
+
+/* ---------- team: tasks + cleaners ---------- */
+const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const CSTAT = ['Active','Backup','Onboarding','Applicant','Inactive'];
+function myTasksToday(){
+  const t = S.team?.tasks || [], today = todayKey();
+  return t.filter(x => !x.done && (!x.due || x.due <= today) && (!S.mine || !S.me || x.owner===S.me))
+    .sort((a,b) => (a.due||'').localeCompare(b.due||''));
+}
+function taskRow(t){
+  const late = t.due && !t.done && t.due < todayKey();
+  return `<div class="task ${t.done?'done':''}">
+    <button class="ck" data-tdone="${esc(t.id)}" aria-label="${t.done?'Mark not done':'Mark done'}">${t.done?ICON.check:''}</button>
+    <div style="flex:1;min-width:0"><div class="tx">${esc(t.text)}</div>
+      <div class="meta"><span class="tag ${t.owner===S.me?'copper':''}">${esc(t.owner||'Anyone')}</span>${t.due?`<span class="tag ${late?'red':''}">${late?'Late · ':''}${esc(fmtDay(t.due))}</span>`:''}${t.done&&t.doneBy?`<span class="tag green">Done by ${esc(t.doneBy)}</span>`:''}</div></div>
+    <button class="del" data-tdel="${esc(t.id)}" aria-label="Delete task">${ICON.x}</button>
+  </div>`;
+}
+const docsReady = c => c.idOk && c.contractOk && c.w9Ok;
+function cleanerHTML(c){
+  if (S.cForm === c.id) return cleanerForm(c);
+  const avail = (c.avail||[]);
+  return `<div class="cl">
+    <div class="top1"><span class="nm">${esc(c.name)}</span><span class="tag ${c.status==='Active'?'green':c.status==='Backup'?'blue':c.status==='Onboarding'?'sun':''}">${esc(c.status)}${docsReady(c)?' · Cleared':''}</span></div>
+    ${c.phone?`<div class="line"><a href="tel:${esc(c.phone.replace(/[^0-9+]/g,''))}" style="color:var(--blue);font-weight:700">${esc(c.phone)}</a>${c.area?' · '+esc(c.area):''}</div>`:(c.area?`<div class="line">${esc(c.area)}</div>`:'')}
+    <div class="line"><b>Days:</b> ${avail.length?esc(avail.join(', ')):'<span style="color:var(--red)">Not set</span>'}${c.days?` <span style="color:var(--muted)">(${esc(c.days)})</span>`:''}</div>
+    ${c.pay?`<div class="line"><b>Pay:</b> ${esc(c.pay)}</div>`:''}
+    ${c.notes?`<div class="line" style="color:var(--muted)">${esc(c.notes)}</div>`:''}
+    <div class="docs">${[['idOk','ID'],['contractOk','1099 contract'],['w9Ok','W-9'],['car','Own car'],['supplies','Own supplies']].map(([k,t]) => `<button type="button" class="${c[k]?'ok':''}" data-cdoc="${esc(c.id)}" data-k="${k}">${c[k]?'✓ ':''}${t}</button>`).join('')}</div>
+    ${!docsReady(c) && c.status!=='Inactive' ? `<div class="warn" style="margin-top:10px">Not cleared to work until ID, contract and W-9 are in.</div>` : ''}
+    <div class="btns" style="margin-top:10px"><button class="btn sm" data-cedit="${esc(c.id)}">Edit</button></div>
+  </div>`;
+}
+function cleanerForm(c){
+  c = c || {id:'', name:'', phone:'', area:'', avail:[], days:'', pay:'', status:'Onboarding', notes:''};
+  const av = new Set(c.avail||[]);
+  return `<form class="panel" id="cform" data-id="${esc(c.id)}">
+    <div class="grid">
+      <label class="f">Name<input name="name" required value="${esc(c.name)}"></label>
+      <label class="f">Phone<input name="phone" type="tel" value="${esc(c.phone)}"></label>
+      <label class="f">Area<input name="area" value="${esc(c.area)}" placeholder="Avondale, Peoria…"></label>
+      <label class="f">Status<select name="status">${CSTAT.map(x=>`<option ${x===c.status?'selected':''}>${x}</option>`).join('')}</select></label>
+      <div class="f full" style="grid-column:1/-1"><span style="font-size:13px;color:var(--muted);font-weight:600">Days they can work</span>
+        <div class="docs">${DAYS.map(d=>`<button type="button" data-cday="${d}" class="${av.has(d)?'ok':''}">${d}</button>`).join('')}</div></div>
+      <label class="f full" style="grid-column:1/-1">Time notes<input name="days" value="${esc(c.days)}" placeholder="Mornings only, after 1pm, from Dec 28…"></label>
+      <label class="f">Pay<input name="pay" value="${esc(c.pay)}" placeholder="$100 for 2/2"></label>
+      <label class="f full" style="grid-column:1/-1">Notes<textarea name="notes">${esc(c.notes)}</textarea></label>
+    </div>
+    <div class="btns" style="margin-top:12px"><button class="btn cop wide" type="submit">${ICON.check}Save</button><button class="btn" type="button" id="ccancel">Cancel</button>${c.id?`<button class="btn" type="button" data-cdel="${esc(c.id)}">Delete</button>`:''}</div>
+  </form>`;
+}
+function teamHTML(){
+  const T = S.team, me = S.me;
+  const open = T.tasks.filter(t => !t.done && (S.teamView==='all' || !me || t.owner===me)).sort((a,b) => (a.due||'9').localeCompare(b.due||'9'));
+  const done = T.tasks.filter(t => t.done && (S.teamView==='all' || !me || t.owner===me)).sort((a,b) => (b.doneAt||'').localeCompare(a.doneAt||'')).slice(0,15);
+  const cs = [...T.cleaners].sort((a,b) => CSTAT.indexOf(a.status)-CSTAT.indexOf(b.status));
+  const cover = DAYS.map(d => [d, cs.filter(c => (c.status==='Active'||c.status==='Backup') && docsReady(c) && (c.avail||[]).includes(d)).length, cs.filter(c => c.status!=='Inactive' && (c.avail||[]).includes(d)).length]);
+  return `
+    ${sect('Tasks', open.length)}
+    <div class="seg two">${[['mine','Mine'+(me?' ('+esc(me)+')':'')],['all','Everyone']].map(([k,t])=>`<button type="button" data-tview="${k}" class="${S.teamView===k?'on':''}">${t}</button>`).join('')}</div>
+    <form id="tform" class="panel" style="margin-top:12px"><div class="grid">
+      <label class="f full" style="grid-column:1/-1">New task<input name="text" required placeholder="What needs to get done" autocomplete="off"></label>
+      <label class="f">Who<select name="owner">${OWNERS.map(o=>`<option ${o===me?'selected':''}>${o}</option>`).join('')}</select></label>
+      <label class="f">Due<input name="due" type="date" value="${todayKey()}"></label>
+    </div><button class="btn cop wide" type="submit" style="margin-top:12px;width:100%">${ICON.plus}Add task</button></form>
+    <div class="list" style="margin-top:12px">${open.length?open.map(taskRow).join(''):'<div class="empty">Nothing open. Nice.</div>'}</div>
+    ${done.length?`<details class="more" style="margin-top:10px"><summary>Done (${done.length})</summary><div class="list">${done.map(taskRow).join('')}</div></details>`:''}
+
+    ${sect('Cleaner coverage')}
+    <div class="panel"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${cover.map(([d,ok,any])=>`<div><div style="font-size:12px;color:var(--muted);font-weight:700">${d}</div><div style="font:800 20px/1.2 var(--display);color:${ok?'var(--green)':any?'#9A6400':'var(--red)'}">${ok}</div><div style="font-size:11px;color:var(--muted)">${any>ok?'+'+(any-ok)+' pending':''}</div></div>`).join('')}</div>
+    <div class="note" style="margin-top:8px">Green = cleaners cleared to work that day. Goal: at least 1 + a backup every day.</div></div>
+
+    ${sect('Cleaners', cs.length)}
+    ${S.cForm==='new' ? cleanerForm(null) : `<button class="btn cop" id="cadd" style="width:100%">${ICON.plus}Add cleaner</button>`}
+    <div class="list" style="margin-top:12px">${cs.map(cleanerHTML).join('')}</div>
+
+    ${sect('Who does what')}
+    <div class="panel">${OWNERS.map(o=>`<div class="role"><b>${o}</b><span>${esc((T.roles||{})[o]||'')}</span></div>`).join('')}</div>
+    <div style="height:28px"></div>`;
+}
+function bindTeam(){
+  document.querySelectorAll('[data-mine]').forEach(b => b.onclick = () => { S.mine = b.dataset.mine==='1'; LS.set('mine', S.mine?'1':'0'); render(); });
+  document.querySelectorAll('[data-tview]').forEach(b => b.onclick = () => { S.teamView = b.dataset.tview; render(); });
+  document.querySelectorAll('[data-tdone]').forEach(b => b.onclick = () => {
+    const t = S.team.tasks.find(x => x.id===b.dataset.tdone); if (!t) return;
+    t.done = !t.done; t.doneBy = t.done ? S.me : ''; t.doneAt = t.done ? nowIso() : '';
+    if (t.done) toast('Done'); render(); saveTeam(`${t.done?'Done':'Reopened'}: ${t.text}`, {changed:[t.id]});
+  });
+  document.querySelectorAll('[data-tdel]').forEach(b => b.onclick = () => {
+    if (b.dataset.armed) { const id = b.dataset.tdel; S.team.tasks = S.team.tasks.filter(x => x.id!==id); render(); saveTeam('Deleted a task', {deleted:[id]}); }
+    else { b.dataset.armed='1'; b.innerHTML='Delete?'; setTimeout(()=>{ if (b.isConnected){ delete b.dataset.armed; b.innerHTML=ICON.x; } }, 3000); }
+  });
+  const tf = $('#tform'); if (tf) tf.onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(tf)); if (!d.text.trim()) return;
+    const t = {id:'t'+Date.now().toString(36), text:d.text.trim(), owner:d.owner, due:d.due||'', done:false, by:S.me||'Owner', at:nowIso()};
+    S.team.tasks.push(t); render(); saveTeam(`Task for ${t.owner}: ${t.text}`, {changed:[t.id]}); toast('Task added'); };
+  const ca = $('#cadd'); if (ca) ca.onclick = () => { S.cForm = 'new'; render(); $('#cform [name=name]')?.focus(); };
+  document.querySelectorAll('[data-cedit]').forEach(b => b.onclick = () => { S.cForm = b.dataset.cedit; render(); });
+  const cc = $('#ccancel'); if (cc) cc.onclick = () => { S.cForm = null; render(); };
+  document.querySelectorAll('[data-cday]').forEach(b => b.onclick = () => b.classList.toggle('ok'));
+  document.querySelectorAll('[data-cdoc]').forEach(b => b.onclick = () => {
+    const c = S.team.cleaners.find(x => x.id===b.dataset.cdoc); const k = b.dataset.k; c[k] = !c[k];
+    render(); saveTeam(`${c.name}: ${k} ${c[k]?'✓':'✗'}`, {changed:[c.id]});
+  });
+  document.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => {
+    if (b.dataset.armed) { const id = b.dataset.cdel; S.team.cleaners = S.team.cleaners.filter(x => x.id!==id); S.cForm=null; render(); saveTeam('Deleted a cleaner', {deleted:[id]}); }
+    else { b.dataset.armed='1'; b.textContent='Delete?'; }
+  });
+  const cf = $('#cform'); if (cf) cf.onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(cf));
+    const avail = [...cf.querySelectorAll('[data-cday].ok')].map(b => b.dataset.cday);
+    let c = S.team.cleaners.find(x => x.id===cf.dataset.id);
+    if (!c) { c = {id:'c'+Date.now().toString(36), idOk:false, contractOk:false, w9Ok:false, car:false, supplies:false}; S.team.cleaners.push(c); }
+    Object.assign(c, {name:d.name.trim(), phone:d.phone.trim(), area:d.area.trim(), status:d.status, avail, days:d.days.trim(), pay:d.pay.trim(), notes:d.notes.trim()});
+    S.cForm = null; render(); saveTeam(`Cleaner ${c.name} updated`, {changed:[c.id]}); toast('Saved'); };
+}
+
 /* ---------- render ---------- */
-const TITLES = {leads:'Leads', nums:'Money', prices:'Prices', replies:'Replies'};
+const TITLES = {leads:'Leads', nums:'Money', team:'Team', prices:'Prices', replies:'Replies'};
 function render(){
   const app = $('#app');
   if (!S.cfg) { app.innerHTML = setupHTML(); bindSetup(); return; }
@@ -576,11 +751,12 @@ function render(){
       S.tab==='today' ? todayHTML() :
       S.tab==='leads' ? leadsHTML() :
       S.tab==='nums' ? numsHTML() :
+      S.tab==='team' ? teamHTML() :
       S.tab==='prices' ? pricesHTML() : repliesHTML()
     }</main>
-    ${S.tab==='nums' ? '' : `<button class="fab" id="fab">${ICON.plus}Lead</button>`}
+    ${S.tab==='nums' || S.tab==='team' ? '' : `<button class="fab" id="fab">${ICON.plus}Lead</button>`}
     <nav class="tabs"><div class="wrap">
-      ${[['today','Today'],['leads','Leads'],['nums','Money'],['prices','Prices'],['replies','Replies']].map(([k,l]) =>
+      ${[['today','Today'],['leads','Leads'],['team','Team'],['nums','Money'],['prices','Prices'],['replies','Replies']].map(([k,l]) =>
         `<button data-tab="${k}" class="${S.tab===k?'on':''}">${ICON[k]}${l}</button>`).join('')}
     </div></nav>
     ${S.open ? sheetHTML(S.leads.find(l => l.id===S.open)) : ''}
@@ -594,7 +770,7 @@ function render(){
 }
 
 function todayBuckets(){
-  const items = S.leads.map(l => ({l, nx: nextFor(l)})).filter(x => x.nx);
+  const items = S.leads.map(l => ({l, nx: nextFor(l)})).filter(x => x.nx && (!S.mine || !S.me || ownerFor(x.l)===S.me));
   const now = Date.now(), endToday = new Date(toAzIso(new Date()).slice(0,10)+'T23:59:59'+AZ_OFFSET).getTime();
   const by = (a,b) => new Date(a.nx.due)-new Date(b.nx.due);
   return {
@@ -635,7 +811,7 @@ function leadRow(lead, nx){
     <span class="main">
       <span class="row1"><span class="name">${esc(lead.name)}</span><span class="price">${money(lead.quote)}</span></span>
       ${nx ? `<div class="act">${esc(nx.label)}</div>` : ''}
-      <span class="meta"><span class="tag ${stageColor(lead.stage)}">${esc(lead.stage)}</span><span class="tag">${esc(svc)}</span>${where}${S.tab==='leads'?`<span class="tag">${esc(shortSource(lead.source))}</span>`:''}</span>
+      <span class="meta"><span class="tag ${stageColor(lead.stage)}">${esc(lead.stage)}</span>${nx?`<span class="tag ${ownerFor(lead)===S.me?'copper':''}">${esc(ownerFor(lead))}</span>`:''}<span class="tag">${esc(svc)}</span>${where}${S.tab==='leads'?`<span class="tag">${esc(shortSource(lead.source))}</span>`:''}</span>
     </span>
     <span class="chev">${ICON.chev}</span>
   </button>`;
@@ -657,8 +833,11 @@ function todayHTML(){
   const b = todayBuckets();
   const one = oneHTML();
   const list = (arr, empty) => `<div class="list">${arr.length ? arr.map(x => leadRow(x.l, x.nx)).join('') : `<div class="empty">${empty}</div>`}</div>`;
+  const tk = myTasksToday();
   return `
     ${one}
+    ${S.me ? `<div class="seg two" style="margin-top:14px">${[['1','My work ('+esc(S.me)+')'],['0','Everyone']].map(([k,t]) => `<button type="button" data-mine="${k}" class="${(S.mine?'1':'0')===k?'on':''}">${t}</button>`).join('')}</div>` : ''}
+    ${sect(S.mine && S.me ? 'My tasks' : 'Team tasks', tk.length)}<div class="list">${tk.length ? tk.map(taskRow).join('') : '<div class="empty">No tasks due. Add one in the Team tab.</div>'}</div>
     ${sect('Do now', b.due.length)}${list(b.due, 'Nothing overdue. Nice.')}
     ${sect('Later today', b.later.length)}${list(b.later, 'Nothing else due today.')}
     ${sect('Jobs this week', b.jobs.length)}
@@ -1038,13 +1217,14 @@ function sheetHTML(l){
   if (l.stage==='Booked') quick.push(`<button class="btn grn" data-act="done">${ICON.check}Job done</button>`);
   if (!l.paid && (l.stage==='Done'||l.stage==='Booked')) quick.push(`<button class="btn cop" data-act="paid">${ICON.dollar}Mark paid</button>`);
   if (l.stage==='Paid') quick.push(`<button class="btn" data-act="reviewasked">${ICON.star}Review asked</button>`);
+  if (l.stage==='Review asked' && !l.recurringOffered) quick.push(`<button class="btn" data-act="offered">${ICON.send}Recurring offered</button>`);
   if (l.stage==='Review asked') quick.push(`<button class="btn grn" data-act="recurring">${ICON.repeat}Now recurring</button>`);
   if (GROUPS.Active.includes(l.stage)) quick.push(`<button class="btn" data-act="reject">${ICON.x}Reject</button>`);
   return `<div class="scrim" data-close></div>
   <div class="sheet" role="dialog" aria-label="${esc(l.name)}">
     <div class="head"><span class="t">${esc(l.name)}<span class="s">${esc(S.cfg.services[l.service]||'')} · ${esc(l.stage)}${l.city?' · '+esc(l.city):''}</span></span><button class="x" data-close aria-label="Close">×</button></div>
     <div class="body">
-      ${nx ? `<div class="due ${u}"><b>${esc(nx.label)}</b><span>${esc(fmtDT(nx.due))}, ${esc(rel(nx.due))}</span></div>` : ''}
+      ${nx ? `<div class="due ${u}"><b>${esc(nx.label)}</b><span>${esc(ownerFor(l))} · ${esc(fmtDT(nx.due))}, ${esc(rel(nx.due))}</span></div>` : ''}
 
       <div class="sec"><div class="actions">${quick.join('')}</div></div>
 
@@ -1094,7 +1274,8 @@ function sheetHTML(l){
         <label class="f">Lead fee ($)${inp('leadCost', l.leadCost, 'number', 'inputmode="decimal" step="0.01"')}</label>
         <label class="f">Lead fee refunded?${sel('leadRefunded', l.leadRefunded ? 'yes' : '', [['','No'],['yes','Yes, refunded']])}</label>
         <label class="f">Job date${inp('jobDate', toLocalInput(l.jobDate), 'datetime-local')}</label>
-        <label class="f">Cleaner${inp('cleaner', l.cleaner)}</label>
+        <label class="f">Who's on it${sel('owner', l.owner||'', [['','Auto: '+ownerFor({...l, owner:''})], ...OWNERS.map(o=>[o,o])])}</label>
+        <label class="f">Cleaner${inp('cleaner', l.cleaner, 'text', 'list="cleaner-list"')}<datalist id="cleaner-list">${(S.team?.cleaners||[]).filter(c=>c.status!=='Inactive').map(c=>`<option value="${esc(c.name)}">`).join('')}</datalist></label>
         <label class="f">Cleaner pay ($)${inp('cleanerPay', l.cleanerPay, 'number', 'inputmode="decimal"')}</label>
         <label class="f">Address or gate code${inp('address', l.address)}</label>
         <label class="f full">Notes<textarea data-f="notes">${esc(l.notes)}</textarea></label>
@@ -1143,6 +1324,7 @@ function bind(){
   document.querySelectorAll('[data-source]').forEach(b => b.onclick = () => { S.source = b.dataset.source; render(); });
   document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(b.dataset.copy));
   bindFin();
+  bindTeam();
   if ($('#fab')) $('#fab').onclick = () => { S.adding = true; render(); $('#addform [name=name]')?.focus(); };
   const q = $('#q'); if (q) q.oninput = () => { S.q = q.value; const pos = q.selectionStart; render(); const nq = $('#q'); nq.focus(); nq.setSelectionRange(pos,pos); };
   if (S.tab === 'replies') bindQB();
@@ -1191,7 +1373,8 @@ function act(l, a, rid){
     const ch = {lastOutAt: nowIso(), nextAction:'', nextDue:null};
     if (l.stage==='New') { ch.stage = 'Replied'; ch.followStep = 0; }
     else if (['Replied','Quoted','Follow-up'].includes(l.stage)) ch.followStep = l.lastOutAt ? Math.min((l.followStep||0)+1, S.cfg.followUp.steps.length) : (l.followStep||0);
-    if (rid==='review_referral') ch.reviewAsked = true, ch.stage = l.stage==='Paid' ? 'Review asked' : l.stage;
+    if (rid==='review_referral' || rid==='review_link') ch.reviewAsked = true, ch.stage = l.stage==='Paid' ? 'Review asked' : l.stage;
+    if (rid==='recurring_offer') ch.recurringOffered = true;
     update(l, ch, label ? `Sent: ${label}` : 'Messaged them');
   }
   if (a==='theyreplied') update(l, {followStep:0, lastOutAt:null, nextAction:'Reply to them', nextDue: nowIso()}, 'Customer replied');
@@ -1199,6 +1382,7 @@ function act(l, a, rid){
   if (a==='paid') update(l, {stage:'Paid', paid:true, nextAction:'', nextDue:null}, `Paid ${money(l.quote)}`);
   if (a==='reviewasked') update(l, {stage:'Review asked', reviewAsked:true, nextAction:'', nextDue:null}, 'Review asked');
   if (a==='recurring') update(l, {stage:'Recurring'}, 'Became a recurring client');
+  if (a==='offered') update(l, {recurringOffered:true, nextAction:'', nextDue:null}, 'Offered recurring');
   if (a==='usecard') update(l, {quote: cardPrice(l.service, l.sqft)}, `Quote set to card price ${money(cardPrice(l.service, l.sqft))}`);
   if (a==='clearnext') update(l, {nextAction:'', nextDue:null}, 'Cleared next step');
   if (a==='reject') update(l, {stage:'Rejected', nextAction:'', nextDue:null}, 'Rejected the lead');
