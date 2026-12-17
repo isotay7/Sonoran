@@ -573,6 +573,7 @@ function ownerFor(l){
   const r = S.cfg.routing || {};
   if (['Done','Paid','Review asked'].includes(l.stage)) return r.after || 'RJ';
   if (l.stage==='Booked') return r.booked || 'JC';
+  if (/thumbtack/i.test(l.source||'')) return r.thumbtack || 'JC';
   return r.sales || 'Tay';
 }
 const nextMorning = iso => { const d = new Date(new Date(iso||Date.now()).getTime() + 864e5); return toAzIso(d).slice(0,10)+'T09:00:00'+AZ_OFFSET; };
