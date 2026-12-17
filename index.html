@@ -52,7 +52,7 @@ button{cursor:pointer}
 .sync{margin-left:auto;font-size:12.5px;color:var(--on-night-dim);display:flex;align-items:center;gap:6px}
 .dot{width:8px;height:8px;border-radius:50%;background:#7BD389}
 .dot.busy{background:var(--sun)} .dot.err{background:#FF7A6B}
-.me{font-size:13px;padding:5px 11px;border-radius:99px;background:rgba(255,255,255,.12);font-weight:600}
+.me{border:0;color:inherit;font-family:inherit;cursor:pointer;font-size:13px;padding:5px 11px;border-radius:99px;background:rgba(255,255,255,.12);font-weight:600}
 .rays{position:absolute;right:-180px;top:-60px;width:620px;height:340px;opacity:.9;pointer-events:none}
 .top{background:radial-gradient(120% 90% at 100% 0%,#24407A 0%,var(--night) 60%)}
 .hero{position:relative;z-index:1;padding:14px 0 26px}
@@ -569,7 +569,7 @@ function render(){
   app.innerHTML = `
     <header class="top">${S.tab==='today' ? RAYS : ''}<div class="wrap">
       <div class="bar"><div class="brand">${ICON.logo}Sonoran</div>
-      <div class="sync" id="sync">${syncHTML()}</div><span class="me">${esc(S.me||'Owner')}</span></div>
+      <div class="sync" id="sync">${syncHTML()}</div><button class="me" id="me-btn" type="button" aria-label="Switch user or sign out">${esc(S.me||'Owner')} ▾</button></div>
       ${S.tab==='today' ? heroHTML() : `<div class="pagehead">${TITLES[S.tab]}</div>`}
     </div></header>
     <main class="wrap">${
@@ -1133,6 +1133,10 @@ function addHTML(){
 
 /* ---------- binding ---------- */
 function bind(){
+  const mb = $('#me-btn'); if (mb) mb.onclick = () => {
+    if (!window.confirm(`Signed in as ${S.me||'Owner'}. Sign out of the Sonoran app on this phone?`)) return;
+    LS.del('token'); LS.del('me'); S.token=''; S.me=''; S.cfg=null; S.leads=[]; render();
+  };
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); window.scrollTo(0,0); });
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { S.open = b.dataset.open; render(); });
   document.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { S.filter = b.dataset.filter; render(); });
