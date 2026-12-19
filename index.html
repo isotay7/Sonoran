@@ -140,6 +140,23 @@ button{cursor:pointer}
 .meta{margin-top:7px;display:flex;flex-wrap:wrap;gap:5px}
 .chev{flex:none;display:flex;align-items:center;padding:0 12px 0 4px;color:var(--muted)}
 .chev svg{width:18px;height:18px}
+
+.cal{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cal-head b{font:800 18px/1.2 var(--display)}
+.cal-head button{min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--stone);color:var(--ink);font:800 18px var(--display);cursor:pointer}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-dow{font-size:11px;font-weight:700;color:var(--muted);text-align:center;padding:2px 0}
+.cal-d{min-height:58px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;font:700 13px/1 var(--display)}
+.cal-d.out{opacity:.35} .cal-d.today{border:2px solid var(--copper)} .cal-d.sel{background:var(--copper-soft)}
+.cal-d .dots{display:flex;flex-wrap:wrap;gap:3px;justify-content:center}
+.cal-d .dot{width:9px;height:9px;border-radius:50%}
+.dot.ok{background:var(--green)} .dot.wait{background:var(--sun)} .dot.none{background:var(--red)}
+.cal-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+.cal-legend span{display:inline-flex;align-items:center;gap:5px}
+.cal-job{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:12px;padding:10px 12px}
+.cal-job.ok{border-left-color:var(--green)} .cal-job.wait{border-left-color:var(--sun)} .cal-job.none{border-left-color:var(--red)}
+.cal-job .tx{flex:1;min-width:0} .cal-job .tx b{display:block;font-size:15px} .cal-job .tx span{font-size:13px;color:var(--muted)}
 .tag{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:2px 8px;border-radius:7px;background:var(--stone);color:var(--muted);white-space:nowrap}
 .tag.green{background:var(--green-soft);color:var(--green)} .tag.copper{background:var(--copper-soft);color:var(--copper)}
 .tag.sun{background:var(--sun-soft);color:#9A6400} .tag.red{background:var(--red-soft);color:var(--red)} .tag.blue{background:var(--blue-soft);color:var(--blue)}
@@ -155,7 +172,7 @@ button{cursor:pointer}
 
 /* nav */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--night);padding-bottom:env(safe-area-inset-bottom,0px)}
-nav.tabs .wrap{display:grid;grid-template-columns:repeat(6,1fr);height:64px;gap:2px;align-items:center}
+nav.tabs .wrap{display:grid;grid-template-columns:repeat(7,1fr);height:64px;gap:2px;align-items:center}
 nav.tabs button{border:0;background:none;height:50px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:600;color:var(--on-night-dim)}
 nav.tabs button svg{width:22px;height:22px}
 nav.tabs button.on{background:rgba(255,255,255,.1);color:#fff}
@@ -600,6 +617,7 @@ const RAYS = (() => { let p=''; const n=13; for(let i=0;i<n;i++){ const a0=Math.
   p+=`<path d="M380 420 L${380+R*Math.cos(a0)} ${420+R*Math.sin(a0)} L${380+R*Math.cos(a1)} ${420+R*Math.sin(a1)}Z" fill="${i%2?'#E2603A':'#F2B634'}" opacity="${i%2?.16:.12}"/>`; }
   return `<svg class="rays" viewBox="0 0 760 420" aria-hidden="true" style="transform:rotate(180deg)">${p}<circle cx="380" cy="420" r="70" fill="#F2B634" opacity=".9"/><circle cx="380" cy="420" r="96" fill="none" stroke="#F2B634" stroke-opacity=".35" stroke-width="2"/></svg>`; })();
 const ICON = {
+  cal:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>`,
   team:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/></svg>`,
   phone:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>`,
   logo:`<img src="logo-holiday.png" alt="" width="30" height="30" style="border-radius:50%">`,
@@ -735,7 +753,62 @@ function bindTeam(){
 }
 
 /* ---------- render ---------- */
-const TITLES = {leads:'Leads', nums:'Money', team:'Team', prices:'Prices', replies:'Replies'};
+
+const CAL_STAGES = ['Booked','Done','Paid','Review asked'];
+const azDay = iso => toAzIso(new Date(iso)).slice(0,10);
+function jobStatus(l){
+  if (l.stage !== 'Booked') return 'ok';
+  const c = (l.cleaner||'').trim();
+  if (!c || /pending|asking|tbd|\?/i.test(c) && !l.cleanerOk) return c ? 'wait' : 'none';
+  return l.cleanerOk ? 'ok' : 'wait';
+}
+function calJobs(){ return S.leads.filter(l => l.jobDate && CAL_STAGES.includes(l.stage)); }
+function calHTML(){
+  const today = todayKey();
+  if (!S.calMonth) S.calMonth = today.slice(0,7);
+  if (!S.calDay) S.calDay = today;
+  const [y,m] = S.calMonth.split('-').map(Number);
+  const first = new Date(Date.UTC(y,m-1,1)), startDow = (first.getUTCDay()+6)%7;
+  const days = new Date(Date.UTC(y,m,0)).getUTCDate();
+  const jobs = calJobs(), byDay = {};
+  jobs.forEach(l => { (byDay[azDay(l.jobDate)] = byDay[azDay(l.jobDate)] || []).push(l); });
+  const cells = [];
+  for (let i=0;i<42;i++){ const d = new Date(Date.UTC(y,m-1,1-startDow+i)); cells.push(d.toISOString().slice(0,10)); if (i>=27 && i%7===6 && d.getUTCMonth()!==m-1) break; }
+  const title = first.toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
+  const sel = (byDay[S.calDay]||[]).sort((a,b)=>new Date(a.jobDate)-new Date(b.jobDate));
+  const dow = DAYS[(new Date(S.calDay+'T12:00:00Z').getUTCDay()+6)%7];
+  const free = (S.team?.cleaners||[]).filter(c => c.status!=='Inactive' && (c.avail||[]).includes(dow));
+  const upcoming = jobs.filter(l => azDay(l.jobDate) >= today && l.stage==='Booked' && jobStatus(l)!=='ok').sort((a,b)=>new Date(a.jobDate)-new Date(b.jobDate));
+  const selLabel = new Date(S.calDay+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',timeZone:'UTC'});
+  return `
+    ${upcoming.length ? `<div class="panel" style="border-left:6px solid var(--red);margin-bottom:12px"><b>${upcoming.length} booked job${upcoming.length>1?'s':''} without a confirmed cleaner</b><div class="note" style="margin-top:4px">${upcoming.map(l=>`${esc(first_(l.name))} · ${fmtDay(azDay(l.jobDate))}`).join(' &nbsp;|&nbsp; ')}</div></div>` : ''}
+    <div class="cal">
+      <div class="cal-head"><button type="button" data-cmon="-1" aria-label="Previous month">‹</button><b>${title}</b><button type="button" data-cmon="1" aria-label="Next month">›</button></div>
+      <div class="cal-grid">${DAYS.map(d=>`<div class="cal-dow">${d}</div>`).join('')}
+      ${cells.map(k => { const js = byDay[k]||[]; return `<button type="button" class="cal-d ${k.slice(0,7)!==S.calMonth?'out':''} ${k===today?'today':''} ${k===S.calDay?'sel':''}" data-cday2="${k}">${Number(k.slice(8))}<span class="dots">${js.map(l=>`<i class="dot ${jobStatus(l)}"></i>`).join('')}</span></button>`; }).join('')}
+      </div>
+      <div class="cal-legend"><span><i class="dot ok" style="display:inline-block;width:9px;height:9px;border-radius:50%"></i>Cleaner confirmed</span><span><i class="dot wait" style="display:inline-block;width:9px;height:9px;border-radius:50%"></i>Not confirmed yet</span><span><i class="dot none" style="display:inline-block;width:9px;height:9px;border-radius:50%"></i>No cleaner</span></div>
+    </div>
+    ${sect(selLabel, sel.length)}
+    <div class="list">${sel.length ? sel.map(l => { const st = jobStatus(l); const t = new Date(l.jobDate).toLocaleTimeString('en-US',{timeZone:TZ,hour:'numeric',minute:'2-digit'}); return `
+      <div class="cal-job ${st}">
+        <div class="tx"><b>${t} · ${esc(l.name)}</b><span>${esc(l.city||'')}${l.quote?' · '+money(l.quote):''} · ${esc(l.stage)}</span><br><span>Cleaner: <b style="display:inline;font-size:13px;color:var(--ink)">${esc(l.cleaner||'none yet')}</b>${l.cleanerPay?' · pay '+money(l.cleanerPay):''}</span></div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          ${l.cleaner ? `<button class="btn sm ${l.cleanerOk?'':'grn'}" data-cok="${esc(l.id)}">${l.cleanerOk?'Undo confirm':'Confirm cleaner'}</button>` : ''}
+          <button class="btn sm" data-open="${esc(l.id)}">Open</button>
+        </div>
+      </div>`; }).join('') : '<div class="empty">No jobs booked this day.</div>'}</div>
+    ${sect('Cleaners who work '+dow+'s', free.length)}
+    <div class="panel">${free.length ? free.map(c => `<div class="role"><b>${esc(c.name)}</b><span>${esc(c.status)}${docsReady(c)?' · cleared':' · not cleared yet'}${c.phone?' · '+esc(c.phone):''}</span></div>`).join('') : '<div class="note">Nobody has '+dow+' set as a work day. Set days in the Team tab.</div>'}</div>
+    <div style="height:28px"></div>`;
+}
+const first_ = n => String(n||'').split(' ')[0];
+function bindCal(){
+  document.querySelectorAll('[data-cmon]').forEach(b => b.onclick = () => { const [y,m] = S.calMonth.split('-').map(Number); const d = new Date(Date.UTC(y, m-1+Number(b.dataset.cmon), 1)); S.calMonth = d.toISOString().slice(0,7); render(); });
+  document.querySelectorAll('[data-cday2]').forEach(b => b.onclick = () => { S.calDay = b.dataset.cday2; if (S.calDay.slice(0,7)!==S.calMonth) S.calMonth = S.calDay.slice(0,7); render(); });
+  document.querySelectorAll('[data-cok]').forEach(b => b.onclick = () => { const l = S.leads.find(x => x.id===b.dataset.cok); if (!l) return; const v = !l.cleanerOk; update(l, {cleanerOk: v}, v ? `Cleaner confirmed: ${l.cleaner}` : 'Cleaner confirmation removed'); });
+}
+const TITLES = {cal:'Calendar', leads:'Leads', nums:'Money', team:'Team', prices:'Prices', replies:'Replies'};
 function render(){
   const app = $('#app');
   if (!S.cfg) { app.innerHTML = setupHTML(); bindSetup(); return; }
@@ -753,11 +826,12 @@ function render(){
       S.tab==='leads' ? leadsHTML() :
       S.tab==='nums' ? numsHTML() :
       S.tab==='team' ? teamHTML() :
+      S.tab==='cal' ? calHTML() :
       S.tab==='prices' ? pricesHTML() : repliesHTML()
     }</main>
-    ${S.tab==='nums' || S.tab==='team' ? '' : `<button class="fab" id="fab">${ICON.plus}Lead</button>`}
+    ${S.tab==='nums' || S.tab==='team' || S.tab==='cal' ? '' : `<button class="fab" id="fab">${ICON.plus}Lead</button>`}
     <nav class="tabs"><div class="wrap">
-      ${[['today','Today'],['leads','Leads'],['team','Team'],['nums','Money'],['prices','Prices'],['replies','Replies']].map(([k,l]) =>
+      ${[['today','Today'],['cal','Calendar'],['leads','Leads'],['team','Team'],['nums','Money'],['prices','Prices'],['replies','Replies']].map(([k,l]) =>
         `<button data-tab="${k}" class="${S.tab===k?'on':''}">${ICON[k]}${l}</button>`).join('')}
     </div></nav>
     ${S.open ? sheetHTML(S.leads.find(l => l.id===S.open)) : ''}
@@ -1277,6 +1351,7 @@ function sheetHTML(l){
         <label class="f">Job date${inp('jobDate', toLocalInput(l.jobDate), 'datetime-local')}</label>
         <label class="f">Who's on it${sel('owner', l.owner||'', [['','Auto: '+ownerFor({...l, owner:''})], ...OWNERS.map(o=>[o,o])])}</label>
         <label class="f">Cleaner${inp('cleaner', l.cleaner, 'text', 'list="cleaner-list"')}<datalist id="cleaner-list">${(S.team?.cleaners||[]).filter(c=>c.status!=='Inactive').map(c=>`<option value="${esc(c.name)}">`).join('')}</datalist></label>
+        <label class="f">Cleaner confirmed?${sel('cleanerOk', l.cleanerOk ? 'yes' : '', [['','Not yet'],['yes','Yes, confirmed']])}</label>
         <label class="f">Cleaner pay ($)${inp('cleanerPay', l.cleanerPay, 'number', 'inputmode="decimal"')}</label>
         <label class="f">Address or gate code${inp('address', l.address)}</label>
         <label class="f full">Notes<textarea data-f="notes">${esc(l.notes)}</textarea></label>
@@ -1329,6 +1404,7 @@ function bind(){
   if ($('#fab')) $('#fab').onclick = () => { S.adding = true; render(); $('#addform [name=name]')?.focus(); };
   const q = $('#q'); if (q) q.oninput = () => { S.q = q.value; const pos = q.selectionStart; render(); const nq = $('#q'); nq.focus(); nq.setSelectionRange(pos,pos); };
   if (S.tab === 'replies') bindQB();
+  if (S.tab === 'cal') bindCal();
   const ps = $('#pc-svc'), pq = $('#pc-sqft'); if (ps) { ps.onchange = pcOut; pq.oninput = pcOut; pcOut(); }
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { S.open = null; render(); });
   document.querySelectorAll('[data-closeadd]').forEach(b => b.onclick = () => { S.adding = false; render(); });
@@ -1352,6 +1428,7 @@ function bindSheet(l){
     if (NUM.includes(f)) v = v === '' ? null : Number(v);
     if (f==='jobDate' || f==='nextDue') v = fromLocalInput(v);
     if (f==='leadRefunded') v = v === 'yes';
+    if (f==='cleanerOk') v = v === 'yes';
     const ch = {[f]: v};
     if (f==='sqft' || f==='service') { const p = cardPrice(f==='service'?v:l.service, f==='sqft'?v:l.sqft); if (p && (l.quote==null || l.stage==='New')) ch.quote = p; }
     const label = {nextAction:'Next step', nextDue:'Next step time', jobDate:'Job date'}[f] || f;
