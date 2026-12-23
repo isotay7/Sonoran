@@ -688,6 +688,37 @@ function cleanerForm(c){
     <div class="btns" style="margin-top:12px"><button class="btn cop wide" type="submit">${ICON.check}Save</button><button class="btn" type="button" id="ccancel">Cancel</button>${c.id?`<button class="btn" type="button" data-cdel="${esc(c.id)}">Delete</button>`:''}</div>
   </form>`;
 }
+
+const PAY_STAGES = ['Done','Paid','Review asked'];
+const cleanerKey = c => String(c||'').replace(/\(.*?\)/g,'').trim().split(/\s+/)[0] || '';
+function payrollJobs(){
+  return S.leads.filter(l => PAY_STAGES.includes(l.stage) && cleanerKey(l.cleaner) && Number(l.cleanerPay) > 0 && !l.cleanerPaid)
+    .sort((a,b) => String(a.jobDate||'').localeCompare(String(b.jobDate||'')));
+}
+function nextFriday(){ const d = new Date(todayKey()+'T12:00:00Z'); const add = (5 - d.getUTCDay() + 7) % 7; d.setUTCDate(d.getUTCDate()+add); return d.toISOString().slice(0,10); }
+function payrollHTML(){
+  const jobs = payrollJobs(), by = {};
+  jobs.forEach(l => { const k = cleanerKey(l.cleaner); (by[k] = by[k] || []).push(l); });
+  const names = Object.keys(by), total = jobs.reduce((a,l)=>a+Number(l.cleanerPay),0);
+  return `${sect('Payroll', names.length)}
+    <div class="panel"><div class="note" style="margin-bottom:8px">Cleaners are paid one weekly lump sum by direct deposit from Bluevine (1–3 business days). Next payday: <b>Fri ${fmtDay(nextFriday())}</b>. Owed right now: <b>${money(total)}</b>.</div>
+    ${names.length ? names.map(n => { const js = by[n], sum = js.reduce((a,l)=>a+Number(l.cleanerPay),0); return `
+      <div style="border-top:1px solid var(--line);padding:10px 0">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font:800 17px/1.2 var(--display)">${esc(n)}</b><b style="font:800 18px/1.2 var(--display)">${money(sum)}</b></div>
+        ${js.map(l => `<div style="display:flex;justify-content:space-between;font-size:14px;color:var(--muted);padding:3px 0"><span>${l.jobDate?fmtDay(String(l.jobDate).slice(0,10))+' · ':''}${esc(l.name)}</span><span>${money(l.cleanerPay)}</span></div>`).join('')}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <button class="btn sm grn" data-paybv="${esc(n)}">Paid ${money(sum)} from Bluevine</button>
+          <button class="btn sm" data-payme="${esc(n)}">I paid it myself</button>
+        </div></div>`; }).join('') : '<div class="empty" style="padding:8px 0">No cleaner pay owed. Jobs show up here once they are marked Done with a cleaner and pay set.</div>'}
+    </div>`;
+}
+function payCleaner(name, payer){
+  const js = payrollJobs().filter(l => cleanerKey(l.cleaner) === name); if (!js.length) return;
+  const sum = js.reduce((a,l)=>a+Number(l.cleanerPay),0), when = nowIso();
+  js.forEach(l => { l.cleanerPaid = true; l.cleanerPaidAt = when; l.history = l.history || []; l.history.unshift({t: when, by: S.me||'Owner', text: `Cleaner ${name} paid ${money(l.cleanerPay)} (${payer==='Business'?'Bluevine payroll':'paid by '+payer})`}); S.dirty.add(l.id); });
+  S.fin.entries.push({id:'pay-'+Date.now().toString(36), date: todayKey(), type:'cost', cat:'Cleaner pay', amount: sum, paidBy: payer, note: `Payroll: ${name} — ${js.map(l=>l.name).join(', ')}`});
+  render(); save(`Payroll: paid ${name} ${money(sum)}`); saveFin(`Payroll: ${name} ${money(sum)} (${payer})`);
+}
 function teamHTML(){
   const T = S.team, me = S.me;
   const open = T.tasks.filter(t => !t.done && (S.teamView==='all' || !me || t.owner===me)).sort((a,b) => (a.due||'9').localeCompare(b.due||'9'));
@@ -695,6 +726,7 @@ function teamHTML(){
   const cs = [...T.cleaners].sort((a,b) => CSTAT.indexOf(a.status)-CSTAT.indexOf(b.status));
   const cover = DAYS.map(d => [d, cs.filter(c => (c.status==='Active'||c.status==='Backup') && docsReady(c) && (c.avail||[]).includes(d)).length, cs.filter(c => c.status!=='Inactive' && (c.avail||[]).includes(d)).length]);
   return `
+    ${payrollHTML()}
     ${sect('Tasks', open.length)}
     <div class="seg two">${[['mine','Mine'+(me?' ('+esc(me)+')':'')],['all','Everyone']].map(([k,t])=>`<button type="button" data-tview="${k}" class="${S.teamView===k?'on':''}">${t}</button>`).join('')}</div>
     <form id="tform" class="panel" style="margin-top:12px"><div class="grid">
@@ -718,6 +750,8 @@ function teamHTML(){
     <div style="height:28px"></div>`;
 }
 function bindTeam(){
+  document.querySelectorAll('[data-paybv]').forEach(b => b.onclick = () => { if (!b.dataset.armed){ b.dataset.armed='1'; b.textContent='Tap again to confirm'; return; } payCleaner(b.dataset.paybv, 'Business'); });
+  document.querySelectorAll('[data-payme]').forEach(b => b.onclick = () => { if (!b.dataset.armed){ b.dataset.armed='1'; b.textContent='Tap again to confirm'; return; } payCleaner(b.dataset.payme, S.me || 'Tay'); });
   document.querySelectorAll('[data-mine]').forEach(b => b.onclick = () => { S.mine = b.dataset.mine==='1'; LS.set('mine', S.mine?'1':'0'); render(); });
   document.querySelectorAll('[data-tview]').forEach(b => b.onclick = () => { S.teamView = b.dataset.tview; render(); });
   document.querySelectorAll('[data-tdone]').forEach(b => b.onclick = () => {
